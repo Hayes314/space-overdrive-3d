@@ -58,7 +58,7 @@ export class TouchControls {
         const x = e.clientX - rect.left;
         const y = e.clientY - rect.top;
         this.lastTouchAt = performance.now();
-        if (this.stickId === null && x < rect.width * 0.48 && y > rect.height * 0.3) {
+        if (this.stickId === null && x < rect.width * 0.48 && y > rect.height * 0.5) {
           this._startStick(e);
         } else if (this.lookId === null) {
           this.lookId = e.pointerId;

@@ -1294,13 +1294,13 @@ body.touch .lock-bracket {
 /* --- small landscape phones --- */
 @media (max-height: 430px) {
   body.touch .radar-wrap {
-    width: 112px;
-    top: calc(env(safe-area-inset-top) + 88px);
+    width: 108px;
+    top: calc(env(safe-area-inset-top) + 118px);
   }
 
   body.touch .radar-panel {
-    width: 112px;
-    height: 112px;
+    width: 108px;
+    height: 108px;
   }
 
   body.touch .vitals {
@@ -1326,9 +1326,6 @@ body.touch .lock-bracket {
     height: 56px;
   }
 
-  body.touch .touch-hint {
-    display: none;
-  }
 }
 
 

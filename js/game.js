@@ -332,8 +332,9 @@ export class Game {
   }
 
   _updateCockpitVisibility() {
+    const phoneish = Math.min(window.innerWidth, window.innerHeight) < 500 || this.camera.aspect > 1.95;
     const show = this.state !== 'menu' && this.state !== 'dead' &&
-      !(this.isTouch && this.camera.aspect < 0.95);
+      !(this.isTouch && (this.camera.aspect < 0.95 || phoneish));
     this.player.cockpit.group.visible = show;
   }
 
