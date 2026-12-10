@@ -1,0 +1,14 @@
+{
+  "name": "space-overdrive-3d",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "NEON OVERDRIVE 3D — first-person 3D infinite survivor with a real 3D radar",
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "dev": "python3 -m http.server 8080",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "keywords": ["threejs", "game", "survivor", "first-person", "webgl"],
+  "license": "MIT"
+}

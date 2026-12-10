@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#03060e" />
+    <meta name="description" content="NEON OVERDRIVE 3D — 第一人稱 3D 無限生存射擊，內建立體 3D 雷達。" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%2303060e' stroke='%235ce8ff' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='4' fill='none' stroke='%23ff3d8b' stroke-width='2'/%3E%3Cpath d='M16 1v6M16 25v6M1 16h6M25 16h6' stroke='%235ce8ff' stroke-width='2'/%3E%3C/svg%3E" />
+    <title>NEON OVERDRIVE 3D — 第一人稱無限生存</title>
+    <link rel="stylesheet" href="./css/style.css" />
+    <link rel="stylesheet" href="./css/hud.css" />
+  </head>
+  <body>
+    <canvas id="game" aria-label="3D space combat"></canvas>
+
+    <!-- ============================ HUD ============================ -->
+    <div id="hud" class="hidden" aria-hidden="true">
+      <div class="hud-frame"></div>
+
+      <!-- top left: level / score -->
+      <section class="hud-block hud-tl">
+        <div class="level-line">
+          <span class="tag">PILOT</span>
+          <strong id="level-num">1</strong>
+          <span class="tag dim">LV</span>
+        </div>
+        <div class="xp-bar"><i id="xp-fill"></i></div>
+        <div class="xp-text" id="xp-text">0/8</div>
+        <div class="score-line"><span class="tag">SCORE</span><b id="score-num">0</b></div>
+        <div id="combo" class="combo hidden">COMBO <b id="combo-num">×1.0</b></div>
+      </section>
+
+      <!-- top center: wave -->
+      <section class="wave-block">
+        <div class="wave-top"><span class="tag">WAVE</span><b id="wave-num">01</b></div>
+        <div class="wave-timer" id="wave-timer">00:42</div>
+      </section>
+
+      <!-- top right: threat / pause -->
+      <section class="hud-block hud-tr">
+        <div class="threat-line" id="threat-wrap"><span class="tag">THREATS</span><b id="threat-num">0</b></div>
+        <div class="threat-line"><span class="tag">KILLS</span><b id="kill-num">0</b></div>
+        <button id="btn-pause" class="pause-btn" title="暫停 (Esc)">❚❚</button>
+      </section>
+
+      <!-- boss bar -->
+      <div id="boss" class="boss hidden">
+        <div class="boss-top">
+          <span id="boss-name">DREADNOUGHT</span>
+          <span class="boss-hp"><b id="boss-hp">0</b> HP</span>
+        </div>
+        <div class="boss-track"><i id="boss-fill"></i></div>
+      </div>
+
+      <!-- warning banner -->
+      <div id="warning" class="warning hidden"><span class="warn-glyph">⚠</span><span id="warning-text">WARNING</span><span class="warn-glyph">⚠</span></div>
+
+      <!-- reticle -->
+      <div class="crosshair">
+        <div id="reticle" class="reticle">
+          <span class="r-dot"></span>
+          <span class="r-arm r-up"></span><span class="r-arm r-down"></span>
+          <span class="r-arm r-left"></span><span class="r-arm r-right"></span>
+          <span class="r-ring"></span>
+        </div>
+        <div id="lock-bracket" class="lock-bracket hidden">0m</div>
+        <div id="hitmarker" class="hitmarker"><i></i><i></i><i></i><i></i></div>
+      </div>
+
+      <!-- 3D radar -->
+      <aside class="radar-wrap">
+        <div class="radar-head"><span>3D RADAR</span><span class="radar-range" id="radar-range">420m</span></div>
+        <div id="radar-panel" class="radar-panel">
+          <div class="radar-tick t-n"></div><div class="radar-tick t-e"></div>
+          <div class="radar-tick t-s"></div><div class="radar-tick t-w"></div>
+          <div class="radar-rim"></div>
+        </div>
+        <div class="radar-foot"><span>CONTACTS <b id="radar-count">0</b></span><span class="legend"><i class="lg-enemy"></i>敵機 <i class="lg-loot"></i>水晶</span></div>
+      </aside>
+
+      <!-- boost / speed -->
+      <div class="throttle">
+        <div class="thr-row"><span class="tag">BOOST</span><div class="thr-bar"><i id="boost-fill"></i></div></div>
+        <div class="thr-read"><span class="tag">SPD</span><b id="speed-num">000</b><span class="unit">m/s</span></div>
+      </div>
+
+      <!-- vitals -->
+      <section class="vitals">
+        <div class="vit">
+          <div class="vit-head"><span class="tag">HULL</span><b id="hull-num">100</b></div>
+          <div class="bar hull"><i id="hull-fill"></i></div>
+        </div>
+        <div class="vit">
+          <div class="vit-head"><span class="tag">SHIELD</span><b id="shield-num">60</b></div>
+          <div class="bar shield"><i id="shield-fill"></i></div>
+        </div>
+        <div class="weapon-line"><span>MX-9 PLASMA</span><span class="ammo">∞</span></div>
+      </section>
+
+      <div id="killfeed" class="killfeed"></div>
+      <div id="toasts" class="toasts"></div>
+      <div id="hint-line" class="hint-line">滑鼠轉向 · WASD 機動 · 左鍵開火 · Shift 超頻 · Esc 暫停</div>
+
+      <div id="dmg-dir" class="dmg-dir"><span></span></div>
+      <div id="vignette" class="vignette"></div>
+    </div>
+
+    <!-- ============================ SCREENS ============================ -->
+    <section id="menu" class="screen active">
+      <div class="menu-inner">
+        <div class="menu-main">
+          <div class="eyebrow"><span class="dot"></span> INFINITE SURVIVOR // FIRST PERSON 3D</div>
+          <h1>NEON<br /><span>OVERDRIVE</span></h1>
+          <p class="menu-sub">第一人稱 · 無限生存 · 立體 3D 雷達</p>
+
+          <div class="diff-row" role="group" aria-label="難度">
+            <button class="diff-btn" data-diff="easy">
+              <b>簡單</b><span>CADET</span>
+            </button>
+            <button class="diff-btn active" data-diff="normal">
+              <b>普通</b><span>PILOT</span>
+            </button>
+            <button class="diff-btn" data-diff="overdrive">
+              <b>超頻狂暴</b><span>OVERDRIVE</span>
+            </button>
+          </div>
+          <p id="menu-diff-desc" class="diff-desc"></p>
+
+          <div class="menu-actions">
+            <button id="btn-start" class="btn-primary"><span>▶</span> 開始出擊</button>
+            <button id="btn-help" class="btn-ghost">操作說明</button>
+            <button id="btn-codex" class="btn-ghost">敵方檔案</button>
+            <button id="btn-settings" class="btn-ghost">設定</button>
+          </div>
+          <div class="best-row"><span>本難度最高分</span><b id="best-score">0</b><span class="sep">/</span><span>全難度</span><b id="best-all">0</b></div>
+        </div>
+
+        <aside class="menu-aside">
+          <div class="holo-card">
+            <div class="holo-title"><span>3D RADAR</span><i>LIVE</i></div>
+            <div class="holo-radar">
+              <div class="holo-ring r1"></div>
+              <div class="holo-ring r2"></div>
+              <div class="holo-ring r3"></div>
+              <div class="holo-sweep"></div>
+              <div class="holo-blip b1"></div>
+              <div class="holo-blip b2"></div>
+              <div class="holo-blip b3 boss"></div>
+              <div class="holo-core"></div>
+            </div>
+            <p>十字線＝機首方向。光點的高度代表敵機的上下方位，垂直細線＝高度落差。</p>
+          </div>
+          <div class="menu-specs">
+            <div><span>空域</span><b>880 m 球體</b></div>
+            <div><span>敵種</span><b>6 種 + 精英</b></div>
+            <div><span>強化</span><b>13 種可疊加</b></div>
+          </div>
+        </aside>
+      </div>
+      <footer class="menu-foot">
+        <span>WASD 機動</span><span>滑鼠瞄準</span><span>左鍵開火</span><span>Shift 超頻推進</span><span>Esc 暫停</span>
+      </footer>
+    </section>
+
+    <section id="levelup" class="screen overlay-screen">
+      <div class="overlay-head">
+        <div class="eyebrow"><span class="dot"></span> SYSTEM OVERDRIVE</div>
+        <h2>選擇強化</h2>
+        <p>等級提升 — 選擇一項永久強化，可無限疊加</p>
+      </div>
+      <div id="cards" class="cards"></div>
+      <div class="overlay-foot">按 <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> 快速選擇</div>
+    </section>
+
+    <section id="pause" class="screen overlay-screen">
+      <div class="overlay-head">
+        <div class="eyebrow"><span class="dot"></span> SIMULATION PAUSED</div>
+        <h2>暫停</h2>
+        <p id="pause-stats">WAVE 1</p>
+      </div>
+      <div class="stack-actions">
+        <button id="btn-resume" class="btn-primary"><span>▶</span> 繼續戰鬥</button>
+        <button id="btn-pause-restart" class="btn-ghost">重新開始</button>
+        <button id="btn-pause-settings" class="btn-ghost">設定</button>
+        <button id="btn-pause-quit" class="btn-ghost danger">返回主選單</button>
+      </div>
+    </section>
+
+    <section id="gameover" class="screen overlay-screen">
+      <div class="overlay-head">
+        <div class="eyebrow danger"><span class="dot"></span> CORE OVERDRIVE TERMINATED</div>
+        <h2>核心已毀損</h2>
+        <p id="go-best">最佳 0</p>
+      </div>
+      <div class="stats-grid">
+        <div><span>SCORE</span><b id="go-score">0</b></div>
+        <div><span>KILLS</span><b id="go-kills">0</b></div>
+        <div><span>WAVE</span><b id="go-wave">01</b></div>
+        <div><span>TIME</span><b id="go-time">00:00</b></div>
+      </div>
+      <div class="stack-actions">
+        <button id="btn-retry" class="btn-primary"><span>↻</span> 再次出擊</button>
+        <button id="btn-go-menu" class="btn-ghost">返回主選單</button>
+      </div>
+    </section>
+
+    <!-- ============================ MODALS ============================ -->
+    <div id="modal-help" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <header class="modal-head"><h3>操作說明</h3><button data-close class="modal-x">✕</button></header>
+        <div class="modal-body">
+          <div class="control-grid">
+            <div><kbd>滑鼠</kbd><span>轉向 / 瞄準</span></div>
+            <div><kbd>左鍵 / Space</kbd><span>主炮射擊</span></div>
+            <div><kbd>W / S</kbd><span>前後推進</span></div>
+            <div><kbd>A / D</kbd><span>左右平移</span></div>
+            <div><kbd>Q / E</kbd><span>垂直下 / 上</span></div>
+            <div><kbd>Shift</kbd><span>超頻推進（耗能）</span></div>
+            <div><kbd>Esc / P</kbd><span>暫停</span></div>
+            <div><kbd>1 2 3</kbd><span>升級時快速選擇</span></div>
+          </div>
+          <h4>怎麼讀 3D 雷達</h4>
+          <ul class="tips">
+            <li>雷達中央是妳的位置，十字線方向＝機首方向，上方＝前方。</li>
+            <li>光點的水平位置＝左右，垂直高度＝敵機的高低，底部的垂直細線是高度落差。</li>
+            <li>金色＝精英，大型金點＝旗艦，綠色＝能量水晶，青色＝修復包。</li>
+            <li>光點被夾在圓環邊緣＝目標在 420m 之外，只顯示方向。</li>
+          </ul>
+          <h4>生存要訣</h4>
+          <ul class="tips">
+            <li>持續移動。追擊者會直線撞擊，靜止等於自殺。</li>
+            <li>擊殺掉落水晶 → 升級 → 疊加傷害、射速、無人機與光刃。</li>
+            <li>精英死亡會產生 140m 範圍爆炸，別貼身補刀。</li>
+            <li>護盾在 3.6 秒未受擊後自動回復。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div id="modal-codex" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-card wide">
+        <header class="modal-head"><h3>敵方檔案</h3><button data-close class="modal-x">✕</button></header>
+        <div class="modal-body">
+          <div id="codex-grid" class="codex-grid"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="modal-settings" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <header class="modal-head"><h3>設定</h3><button data-close class="modal-x">✕</button></header>
+        <div class="modal-body settings-body">
+          <label class="setting">
+            <span>滑鼠靈敏度 <b id="cfg-sensitivity-val">1.00</b></span>
+            <input id="cfg-sensitivity" type="range" min="0.3" max="2.5" step="0.05" value="1" />
+          </label>
+          <label class="setting row">
+            <span>反轉垂直視角</span>
+            <input id="cfg-invert" type="checkbox" />
+          </label>
+          <label class="setting">
+            <span>主音量 <b id="cfg-volume-val">70%</b></span>
+            <input id="cfg-volume" type="range" min="0" max="1" step="0.05" value="0.7" />
+          </label>
+          <label class="setting row">
+            <span>靜音</span>
+            <input id="cfg-mute" type="checkbox" />
+          </label>
+          <label class="setting">
+            <span>畫質（下次出擊生效）</span>
+            <select id="cfg-quality">
+              <option value="low">低 — 流暢</option>
+              <option value="medium">中</option>
+              <option value="high">高 — 完整特效</option>
+            </select>
+          </label>
+          <p class="setting-note">設定會自動儲存在此瀏覽器。最高分同樣保存在本機。</p>
+        </div>
+      </div>
+    </div>
+
+    <div id="boot" class="boot">
+      <div class="boot-mark">N/O</div>
+      <div class="boot-text">INITIALIZING SPACE FOLD</div>
+      <div class="boot-bar"><i></i></div>
+      <div id="boot-error" class="boot-error hidden"></div>
+    </div>
+
+    <script type="module" src="./js/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,483 @@
+// Game orchestrator: state machine, run lifecycle, scoring, wiring.
+import * as THREE from '../vendor/three.module.js';
+import { CONFIG, DIFFICULTIES, COMBO } from './config.js';
+import { Input } from './core/input.js';
+import { AudioEngine } from './core/audio.js';
+import { Environment } from './world/environment.js';
+import { Effects } from './world/effects.js';
+import { Player } from './world/player.js';
+import { Projectiles } from './world/projectiles.js';
+import { EnemyManager } from './world/enemies.js';
+import { Pickups } from './world/pickups.js';
+import { WaveDirector } from './systems/waves.js';
+import { xpForLevel } from './systems/progression.js';
+import { rollUpgrades } from './systems/upgrades.js';
+import { Radar } from './ui/radar.js';
+import { HUD } from './ui/hud.js';
+import { Screens, loadSettings, saveSettings, loadBest, saveBest } from './ui/screens.js';
+import { clamp } from './core/mathx.js';
+
+export class Game {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.settings = loadSettings();
+    this.state = 'menu';
+    this.time = 0;
+    this.menuTime = 0;
+    this.elapsed = 0;
+    this.score = 0;
+    this.kills = 0;
+    this.combo = 1;
+    this.comboTime = 0;
+    this.pendingLevels = 0;
+    this.spawnQueue = 0;
+    this.deathTimer = 0;
+    this.diffId = 'normal';
+    this.diff = DIFFICULTIES.normal;
+    this.godMode = false;
+
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: this.settings.quality !== 'low',
+      powerPreference: 'high-performance',
+      alpha: false,
+      stencil: false,
+    });
+    this.renderer.setClearColor(0x03050c, 1);
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.18;
+    this.renderer.autoClear = true;
+    this.applyQuality();
+
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(CONFIG.fov, window.innerWidth / window.innerHeight, CONFIG.near, CONFIG.far);
+    this.scene.add(this.camera);
+
+    this.audio = new AudioEngine();
+    this.audio.setVolume(this.settings.volume);
+    this.audio.setMuted(this.settings.muted);
+    this.input = new Input(canvas);
+
+    this.environment = new Environment(this.scene, this.settings.quality);
+    this.effects = new Effects(this.scene, this.settings.quality);
+    this.player = new Player(this);
+    this.player.cockpit.group.visible = false;
+    this.projectiles = new Projectiles(this);
+    this.enemies = new EnemyManager(this);
+    this.pickups = new Pickups(this);
+    this.director = new WaveDirector(this.diff);
+    this.radar = new Radar(this);
+    this.hud = new HUD(this);
+    this.screens = new Screens(this);
+
+    this.hud.hide();
+    this.screens.showMenu();
+    this._bindEvents();
+    this._onResize();
+    this.last = performance.now();
+    this._loop = this._loop.bind(this);
+    requestAnimationFrame(this._loop);
+    window.OD = this;
+    window.THREE = THREE;
+  }
+
+  // ------------------------------------------------------------- lifecycle
+  _setCursorHidden(on) {
+    document.body.classList.toggle('in-game', !!on);
+  }
+
+  _saveBest() {
+    if (this.score <= 0) return;
+    const best = loadBest();
+    if (this.score > (best[this.diff.id] || 0)) {
+      best[this.diff.id] = this.score;
+      saveBest(best);
+      this.screens.menuBest = best;
+    }
+  }
+
+  start(diffId = 'normal') {
+    this.audio.init();
+    this.diffId = diffId;
+    this.diff = DIFFICULTIES[diffId] || DIFFICULTIES.normal;
+    this.screens.diffId = diffId;
+    this.score = 0;
+    this.kills = 0;
+    this.combo = 1;
+    this.comboTime = 0;
+    this.elapsed = 0;
+    this.pendingLevels = 0;
+    this.spawnQueue = 0;
+    this.deathTimer = 0;
+    this.godMode = false;
+    this.enemies.clear();
+    this.projectiles.clear();
+    this.pickups.clear();
+    this.director = new WaveDirector(this.diff);
+    this.player.reset();
+    this.player.xpNeed = xpForLevel(1);
+    this.player.cockpit.group.visible = true;
+    this.hud.show();
+    this.hud.hideBoss();
+    this.hud.warningTimer = 0;
+    this.hud.el.warning.classList.add('hidden');
+    this.screens.hideAll();
+    this.state = 'playing';
+    this._setCursorHidden(true);
+    this.input.setEnabled(true);
+    this.input.requestLock();
+    this.hud.toast('WAVE 01 · 出擊', 2.4);
+    this.hud.toast('滑鼠轉向 · WASD 機動 · 左鍵開火', 4.2);
+    this.environment.update(0.016, this.player.pos, 0);
+    this.player.syncCamera();
+  }
+
+  pause() {
+    if (this.state !== 'playing') return;
+    this.state = 'paused';
+    this._setCursorHidden(false);
+    this.input.setEnabled(false);
+    this.input.releaseLock();
+    this.audio.stopEngine();
+    this.screens.showPause();
+    this.hud.el.hint.classList.add('hidden');
+  }
+
+  resume() {
+    if (this.state !== 'paused') return;
+    this.screens.hideAll();
+    this.state = 'playing';
+    this._setCursorHidden(true);
+    this.input.setEnabled(true);
+    this.input.requestLock();
+    this.hud.el.hint.classList.remove('hidden');
+  }
+
+  quitToMenu() {
+    this._saveBest();
+    this.state = 'menu';
+    this._setCursorHidden(false);
+    this.screens.hideAll();
+    this.screens.showMenu();
+    this.hud.hide();
+    this.input.setEnabled(false);
+    this.input.releaseLock();
+    this.audio.stopEngine();
+    this.enemies.clear();
+    this.projectiles.clear();
+    this.pickups.clear();
+    this.hud.hideBoss();
+    this.player.cockpit.group.visible = false;
+    this.player.alive = false;
+    this.menuTime = 0;
+  }
+
+  onPlayerDeath() {
+    if (this.state !== 'playing') return;
+    this.state = 'dying';
+    this._setCursorHidden(false);
+    this.deathTimer = 1.5;
+    this.input.setEnabled(false);
+    this.input.releaseLock();
+    this.audio.explode(true, 0);
+    this.audio.stopEngine();
+    this.effects.explosion(this.player.pos, 0x66e0ff, 3.2, this.camera);
+    this.hud.warning('核心癱瘓 // CORE OFFLINE', 2.4);
+    this.hud.el.hint.classList.add('hidden');
+  }
+
+  _finishDeath() {
+    this.state = 'dead';
+    const best = loadBest();
+    const prev = best[this.diff.id] || 0;
+    const isBest = this.score > prev;
+    if (isBest) {
+      best[this.diff.id] = this.score;
+      saveBest(best);
+      this.screens.menuBest = best;
+    }
+    this.screens.showGameOver(
+      {
+        score: this.score,
+        kills: this.kills,
+        wave: this.director.wave,
+        time: this.elapsed,
+        best: Math.max(prev, this.score),
+        diff: this.diff.id,
+      },
+      isBest
+    );
+    this.hud.hide();
+  }
+
+  addXp(amount) {
+    const p = this.player;
+    p.xp += amount;
+    while (p.xp >= p.xpNeed) {
+      p.xp -= p.xpNeed;
+      p.level += 1;
+      p.xpNeed = xpForLevel(p.level);
+      this.pendingLevels += 1;
+      this.hud.toast(`▲ 等級提升 LV ${p.level}`, 1.3);
+    }
+    if (this.pendingLevels > 0 && this.state === 'playing') this.openLevelUp();
+  }
+
+  openLevelUp() {
+    if (this.state !== 'playing' && this.state !== 'levelup') return;
+    this.pendingLevels = Math.max(0, this.pendingLevels - 1);
+    this.state = 'levelup';
+    this._setCursorHidden(false);
+    this.input.setEnabled(false);
+    this.input.releaseLock();
+    this.currentChoices = rollUpgrades(this.player.owned, Math.random, 3);
+    this.screens.showLevelUp(this.currentChoices, (id) => this.chooseUpgrade(id));
+  }
+
+  chooseUpgrade(id) {
+    const def = this.currentChoices?.find((u) => u.id === id);
+    if (!def) return;
+    this.player.applyUpgrade(def);
+    this.hud.toast(`${def.icon} ${def.name}`, 1.6);
+    this.screens.hideLevelUp();
+    this.currentChoices = null;
+    if (this.pendingLevels > 0) {
+      this.openLevelUp();
+    } else {
+      this.state = 'playing';
+      this.screens.hideAll();
+      this._setCursorHidden(true);
+      this.input.setEnabled(true);
+      this.input.requestLock();
+    }
+  }
+
+  registerKill(enemy) {
+    this.kills += 1;
+    this.comboTime = COMBO.window;
+    this.combo = Math.min(COMBO.max, (this.combo > 1 ? this.combo : 1) + COMBO.step);
+    const base = enemy.def.score * (enemy.elite ? 2.5 : 1);
+    this.score += Math.round(base * this.diff.score * this.combo);
+    this.hud.addKill(enemy);
+  }
+
+  damageEnemy(enemy, amount, opts = {}) {
+    if (!enemy.alive) return;
+    enemy.hurt(amount);
+    this.hud.hitmarker(!!opts.crit);
+    if (opts.source !== 'blade') this.audio.hit();
+  }
+
+  onBossKilled(boss) {
+    const bonus = Math.round(3000 * this.diff.score);
+    this.score += bonus;
+    this.hud.toast(`★ 旗艦擊破 +${bonus} ★`, 3);
+    this.hud.warning('DREADNOUGHT DESTROYED', 2.4);
+    for (let i = 0; i < 5; i++) {
+      const off = new THREE.Vector3(
+        (Math.random() - 0.5) * 50,
+        (Math.random() - 0.5) * 30,
+        (Math.random() - 0.5) * 50
+      );
+      this.effects.explosion(boss.pos.clone().add(off), 0xffcf66, 1.6, this.camera);
+    }
+    this.effects.shock(boss.pos, 0xffd166, 20, 260, 1.4);
+  }
+
+  // ------------------------------------------------------------- events
+  _bindEvents() {
+    this.input.onFirstInteract = () => this.audio.init();
+    this.input.onLockChange = (locked) => {
+      if (!locked && this.state === 'playing') this.pause();
+    };
+    window.addEventListener('resize', () => this._onResize());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && this.state === 'playing') this.pause();
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Escape') {
+        if (this.state === 'paused') this.resume();
+        else if (this.state === 'playing') this.pause();
+      } else if (e.code === 'KeyP' && this.state === 'playing') {
+        this.pause();
+      }
+    });
+    this.canvas.addEventListener('mousedown', () => {
+      if (this.state === 'playing' && !this.input.locked) this.input.requestLock();
+    });
+  }
+
+  _onResize() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(w, h);
+    this.hud._radarRectDirty = true;
+  }
+
+  applyQuality() {
+    const q = this.settings.quality;
+    const max = q === 'low' ? 1 : q === 'medium' ? 1.5 : 2;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, max));
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    if (this.hud) this.hud._radarRectDirty = true;
+  }
+
+  // ------------------------------------------------------------- loop
+  _loop(now) {
+    const dtRaw = (now - this.last) / 1000;
+    this.last = now;
+    const dt = clamp(dtRaw || 0, 0, 0.05);
+    this.time += dt;
+
+    if (this.state === 'playing') this._update(dt);
+    else if (this.state === 'menu') this._updateMenu(dt);
+    else if (this.state === 'dying') this._updateDying(dt);
+    else if (this.state === 'levelup' || this.state === 'paused' || this.state === 'dead') {
+      this.effects.update(dt, this.camera);
+    }
+
+    this._render();
+    this.input.endFrame();
+    requestAnimationFrame(this._loop);
+  }
+
+  _updateMenu(dt) {
+    this.menuTime += dt;
+    const t = this.menuTime * 0.07;
+    this.camera.position.set(Math.sin(t) * 95, 22 + Math.sin(t * 0.63) * 12, Math.cos(t) * 95);
+    this.camera.lookAt(0, 0, 0);
+    this.environment.update(dt, this.camera.position, 0);
+    this.effects.update(dt, this.camera);
+    this.radar.update(dt, this);
+  }
+
+  _updateDying(dt) {
+    this.deathTimer -= dt;
+    this.camera.rotation.z += dt * 0.5;
+    this.camera.position.addScaledVector(this.player.vel, dt * 0.4);
+    this.player.vel.multiplyScalar(Math.exp(-1.5 * dt));
+    this.environment.update(dt, this.player.pos, 0);
+    this.effects.update(dt, this.camera);
+    this.enemies.update(dt, this.player);
+    this.projectiles.update(dt);
+    if (this.deathTimer <= 0) this._finishDeath();
+  }
+
+  _update(dt) {
+    this.elapsed += dt;
+    if (this.comboTime > 0) {
+      this.comboTime -= dt;
+      if (this.comboTime <= 0) this.combo = 1;
+    }
+
+    this.player.update(dt, this.input);
+    this.enemies.update(dt, this.player);
+    this.projectiles.update(dt);
+    this.pickups.update(dt, this.player);
+
+    const events = this.director.update(dt);
+    for (const ev of events) {
+      if (ev.type === 'spawn') {
+        this.spawnQueue += ev.count;
+      } else if (ev.type === 'wave') {
+        this.hud.warning(`WAVE ${String(ev.wave).padStart(2, '0')}`, 2);
+        this.hud.toast(`第 ${ev.wave} 波 · 威脅上升`, 2);
+      } else if (ev.type === 'boss') {
+        this.enemies.spawnBoss(ev.wave, this.player);
+      }
+    }
+
+    // trickle spawns so a batch never pops in all at once
+    let guard = 0;
+    while (this.spawnQueue > 0 && guard < 3) {
+      this.spawnQueue -= 1;
+      this.enemies.spawnRandom(this.director.wave, this.player, this.player.level);
+      guard++;
+    }
+
+    this.effects.update(dt, this.camera);
+    this.environment.update(dt, this.player.pos, this.player.speed01);
+    this.radar.update(dt, this);
+    this.hud.update(dt, this);
+  }
+
+  _render() {
+    const vw = this.canvas.clientWidth || window.innerWidth;
+    const vh = this.canvas.clientHeight || window.innerHeight;
+    this.renderer.setScissorTest(false);
+    this.renderer.setViewport(0, 0, vw, vh);
+    this.renderer.render(this.scene, this.camera);
+    if (this.state !== 'menu' && !this.hud.root.classList.contains('hidden')) {
+      const rect = this.hud.getRadarRect();
+      this.radar.setRect(rect);
+      this.radar.render(this.renderer);
+    }
+  }
+
+  // ------------------------------------------------------------- debug hooks
+  debugSpawn(type = 'chaser', count = 1, dist = 140) {
+    const dir = new THREE.Vector3(0, 0, -1);
+    for (let i = 0; i < count; i++) {
+      const d = dir
+        .clone()
+        .applyAxisAngle(new THREE.Vector3(0, 1, 0), (i / count) * Math.PI * 2)
+        .multiplyScalar(dist);
+      this.enemies.spawn(type, this.player.pos.clone().add(d), {
+        wave: this.director.wave,
+        elite: false,
+      });
+    }
+  }
+
+  debugShowcase() {
+    const p = this.player;
+    const f = p.forward, r = p.right, u = p.up;
+    const types = ['chaser', 'speeder', 'sniper', 'splitter', 'tank'];
+    types.forEach((t, i) => {
+      const pos = p.pos
+        .clone()
+        .addScaledVector(f, 150 + i * 28)
+        .addScaledVector(r, (i - 2) * 42)
+        .addScaledVector(u, ((i % 3) - 1) * 16);
+      this.enemies.spawn(t, pos, { wave: this.director.wave });
+    });
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      const pos = p.pos
+        .clone()
+        .addScaledVector(f, 90 + ((i * 37) % 120))
+        .addScaledVector(r, Math.cos(a) * 55)
+        .addScaledVector(u, Math.sin(a) * 38);
+      this.enemies.spawn(i % 4 === 0 ? 'speeder' : 'chaser', pos, {
+        wave: this.director.wave,
+      });
+    }
+  }
+
+  debugSpawnAround(count = 12) {
+    for (let i = 0; i < count; i++) {
+      const dir = new THREE.Vector3(
+        Math.random() * 2 - 1,
+        Math.random() * 2 - 1,
+        Math.random() * 2 - 1
+      ).normalize();
+      this.enemies.spawn('chaser', this.player.pos.clone().addScaledVector(dir, 110 + Math.random() * 120), {
+        wave: this.director.wave,
+      });
+    }
+  }
+
+  debugAddXp(n) {
+    this.addXp(n);
+  }
+
+  setGodMode(on) {
+    this.godMode = on;
+  }
+
+  saveSettingsNow() {
+    saveSettings(this.settings);
+  }
+}
