@@ -1,5 +1,7 @@
 # NEON OVERDRIVE 3D
 
+🔗 **線上遊玩：<https://hayes314.github.io/space-overdrive-3d/>**
+
 第一人稱 3D 無限生存射擊遊戲。滑鼠轉向、WASD 六向機動，在 880m 球形空域中對抗無限波次的敵機，撿水晶升級、疊加 13 種強化，擊破每 5 波出現的無畏級旗艦。
 
 參考 [Space Shoot Overdrive](https://hayes314.github.io/Space-Shoot-overdrive_infinite_survivor/) 的生存節奏與敵人設計，重新做成**全 3D 第一人稱**版本，並加上可實際讀取高度的 **3D 立體雷達**。專案是多檔案結構（ES Modules + 獨立 CSS），不是單一 HTML。
