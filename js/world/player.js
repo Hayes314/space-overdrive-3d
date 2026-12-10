@@ -126,7 +126,8 @@ export class Player {
 
   _look(input) {
     const look = input.consumeLook();
-    const sens = 0.0021 * (this.game.settings.sensitivity ?? 1);
+    const baseSens = input.touchMode ? 0.0046 : 0.0021;
+    const sens = baseSens * (this.game.settings.sensitivity ?? 1);
     const inv = this.game.settings.invertY ? -1 : 1;
     this.yaw -= look.x * sens;
     this.pitch -= look.y * sens * inv;
@@ -143,13 +144,14 @@ export class Player {
     );
     const r = this.right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
 
-    const fwd = (input.down('KeyW') || input.down('ArrowUp') ? 1 : 0) - (input.down('KeyS') || input.down('ArrowDown') ? 1 : 0);
-    const side = (input.down('KeyD') || input.down('ArrowRight') ? 1 : 0) - (input.down('KeyA') || input.down('ArrowLeft') ? 1 : 0);
-    const upAxis = (input.down('KeyE') ? 1 : 0) - (input.down('KeyQ') ? 1 : 0);
+    const axes = input.moveAxes();
+    const fwd = axes.fwd;
+    const side = axes.side;
+    const upAxis = input.verticalAxis();
     this.thrust = fwd;
 
-    const wantBoost = input.down('ShiftLeft') || input.down('ShiftRight');
-    this.boosting = wantBoost && this.boost > 1 && fwd >= 0;
+    const wantBoost = input.boostHeld();
+    this.boosting = wantBoost && this.boost > 1 && fwd > 0.05;
     if (this.boosting) {
       this.boost = Math.max(0, this.boost - this.base.boostDrain * dt);
     } else {
@@ -200,12 +202,18 @@ export class Player {
     this.camera.updateMatrixWorld();
     const shots = 1 + st.multishot;
     const spreadStep = 0.018;
+    const assist = this.game.settings.aimAssist ? this.game.aimAssistTarget() : null;
+    const assistFactor = input.touchMode ? 0.72 : 0.5;
     for (let i = 0; i < shots; i++) {
       const offset = (i - (shots - 1) / 2) * spreadStep + (Math.random() - 0.5) * st.spread;
       const dir = this.aimDirection(offset, (Math.random() - 0.5) * st.spread * 0.8);
+      const muzzle = this.muzzleWorld(this.muzzleIndex % 2);
+      if (assist && assist.alive) {
+        const toTarget = tmpC.copy(assist.pos).sub(muzzle).normalize();
+        dir.lerp(toTarget, assistFactor).normalize();
+      }
       const crit = Math.random() < st.critChance;
       const dmg = st.damage * (crit ? st.critMult : 1);
-      const muzzle = this.muzzleWorld(this.muzzleIndex % 2);
       this.game.projectiles.firePlayer(muzzle, dir, dmg, {
         crit,
         pierce: st.pierce,
@@ -246,7 +254,8 @@ export class Player {
   }
 
   _syncCamera(dt) {
-    const targetFov = (CONFIG.fov || 76) + (this.boosting ? 7 : 0) + this.speed01 * 2;
+    const baseFov = this.game.baseFov || CONFIG.fov;
+    const targetFov = baseFov + (this.boosting ? 7 : 0) + this.speed01 * 2;
     if (Math.abs(this.camera.fov - targetFov) > 0.02) {
       this.camera.fov = damp(this.camera.fov, targetFov, 4.5, dt);
       this.camera.updateProjectionMatrix();

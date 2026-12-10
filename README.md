@@ -16,6 +16,21 @@
 | --- | --- |
 | ![levelup](shots/levelup.png) | ![codex](shots/codex.png) |
 
+## 手機 / 平板（iPhone · iPad）
+
+| iPhone 13 橫向 | iPad |
+| --- | --- |
+| ![iphone](shots/m-iphone-play.png) | ![ipad](shots/m-ipad-play.png) |
+
+- **建議橫向遊玩**（直向也能玩，FOV 會自動加寬，但視野較窄）。
+- **左半螢幕拖曳**：浮動虛擬搖桿移動／前後推進。
+- **右半螢幕拖曳**：轉向瞄準。
+- **按住 FIRE**：開火；**按住 BOOST**：超頻推進。
+- 觸控裝置自動開啟**瞄準輔助**（子彈輕微偏向準星附近敵機）與**自動畫質**（iPhone 低、iPad 中）。
+- 直向開啟時會提示旋轉；轉向後 HUD、FOV、座艙會自動重排。
+- 已用 iPhone 13 / iPad 尺寸與觸控事件模擬測試：搖桿、轉向、開火、升級卡、暫停、旋轉皆正常（Chromium + 觸控模擬）。
+- iPhone 可直接「加入主畫面」全螢幕遊玩（已加 apple-mobile-web-app meta 與安全區留白）。
+
 ![gameplay](shots/combat.png)
 
 ## 快速開始
@@ -41,6 +56,8 @@ npm start            # python3 -m http.server 8080
 | Shift | 超頻推進（消耗 BOOST） |
 | Esc / P | 暫停 |
 | 1 / 2 / 3 | 升級時快速選擇 |
+
+觸控：左側拖曳移動、右側拖曳轉向、按住 FIRE／BOOST。設定中可開關瞄準輔助與畫質（自動／低／中／高）。
 
 ## 3D 雷達怎麼看
 
@@ -76,7 +93,9 @@ space-overdrive-3d/
 │   ├── game.js             # 狀態機與整體流程
 │   ├── config.js           # 數值、難度、敵種表
 │   ├── core/
-│   │   ├── input.js        # 指標鎖定 + 鍵盤
+│   │   ├── input.js        # 指標鎖定 + 鍵盤 + 觸控旗標
+│   │   ├── touch.js        # 浮動搖桿、拖曳轉向、觸控按鈕
+│   │   ├── device.js       # 觸控裝置偵測與畫質解析
 │   │   ├── audio.js        # 程序化 WebAudio 音效
 │   │   ├── assets.js       # 程序化貼圖（無美術檔案）
 │   │   └── mathx.js        # 純數學：掃掠碰撞、雷達座標
@@ -107,11 +126,13 @@ space-overdrive-3d/
 npm test
 ```
 
-24 個測試涵蓋：掃掠球體碰撞、雷達座標旋轉、波次/旗艦排程、難度曲線、強化疊加與遞減、經驗曲線。
+24 個測試涵蓋：掃掠球體碰撞、雷達座標旋轉、波次/旗艦排程、難度曲線、強化疊加與遞減、經驗曲線。觸控與版面則用 Playwright 以 iPhone / iPad 視窗實測（搖桿位移、轉向、開火、升級卡點擊、暫停、旋轉重排）。
 
 ## 實作備註
 
 - 子彈用**線段 vs 球體**掃掠檢測，1150 u/s 也不會穿模。
 - 3D 雷達是第二個 Scene + 正交相機，用 `renderer.setScissor()` 畫進 HUD 面板的位置，零額外 canvas。
 - 所有貼圖（輝光、星雲、行星、行星環）都用 Canvas 程序化生成；音效用 WebAudio 合成。沒有任何外部素材請求。
-- 效能：粒子用單一 `Points` + 自訂 shader，子彈/敵機共用幾何體。低/中/高畫質控制 DPR 與粒子上限。
+- 效能：粒子用單一 `Points` + 自訂 shader，子彈/敵機共用幾何體。低/中/高畫質控制 DPR、粒子上限與場上敵人上限；觸控裝置預設 `auto`。
+- 觸控：`TouchControls` 用 Pointer Events 實作浮動搖桿、多點觸控轉向與按住按鈕；手機橫向時保留座艙，直向自動隱藏座艙並把 FOV 放寬到 100° 以維持可視範圍。
+- 觸控瞄準：`aimAssist` 會在 15° 錐形內找最近目標，讓子彈輕微偏向（桌機預設關閉）。

@@ -1,6 +1,7 @@
 // Menus, modal panels, level-up cards, pause and game-over screens.
 import { DIFFICULTIES, ENEMY_TYPES } from '../config.js';
 import { fmt, fmtTime } from '../core/mathx.js';
+import { isTouchDevice } from '../core/device.js';
 
 const STORE_KEY = 'overdrive3d.settings.v1';
 const BEST_KEY = 'overdrive3d.best.v1';
@@ -10,8 +11,9 @@ export function loadSettings() {
     sensitivity: 1,
     invertY: false,
     volume: 0.7,
-    quality: 'high',
+    quality: 'auto',
     muted: false,
+    aimAssist: isTouchDevice(),
   };
   try {
     const raw = localStorage.getItem(STORE_KEY);
@@ -122,6 +124,15 @@ export class Screens {
     this.$('cfg-quality').addEventListener('change', (e) => {
       this.game.settings.quality = e.target.value;
       this.game.applyQuality();
+      this.$('cfg-quality-note').textContent = this.game.quality === 'low'
+        ? '目前：低（粒子與星空已精簡）'
+        : this.game.quality === 'medium'
+          ? '目前：中'
+          : '目前：高（完整特效）';
+      saveSettings(this.game.settings);
+    });
+    this.$('cfg-assist').addEventListener('change', (e) => {
+      this.game.settings.aimAssist = e.target.checked;
       saveSettings(this.game.settings);
     });
     this.$('cfg-mute').addEventListener('change', (e) => {
@@ -140,6 +151,13 @@ export class Screens {
     this.$('cfg-volume-val').textContent = `${Math.round(s.volume * 100)}%`;
     this.$('cfg-quality').value = s.quality;
     this.$('cfg-mute').checked = !!s.muted;
+    this.$('cfg-assist').checked = !!s.aimAssist;
+    const q = this.game.quality;
+    this.$('cfg-quality-note').textContent = q === 'low'
+      ? '目前：低（粒子與星空已精簡）'
+      : q === 'medium'
+        ? '目前：中'
+        : '目前：高（完整特效）';
   }
 
   _bindPause() {

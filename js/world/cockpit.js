@@ -60,6 +60,7 @@ export class Cockpit {
     this.group.add(consoleB);
 
     // --- side rails: slim neon frame lines -----------------------
+    this.rails = [];
     for (const s of [-1, 1]) {
       const lineMat = s < 0
         ? new THREE.MeshBasicMaterial({ color: CYAN, transparent: true, opacity: 0.42 })
@@ -68,6 +69,7 @@ export class Cockpit {
       line.position.set(s * 2.93, -0.5, -2.14);
       line.rotation.z = s * 0.19;
       this.group.add(line);
+      this.rails.push(line);
     }
 
     // --- gun pods in the lower corners ----------------------------
@@ -93,6 +95,11 @@ export class Cockpit {
 
     this.time = 0;
     this.flashTimers = [0, 0];
+  }
+
+  /** Hide the tall side light-bars on narrow / touch screens. */
+  setCompact(on) {
+    for (const r of this.rails) r.visible = !on;
   }
 
   /** Local muzzle offsets used for spawning bolts. */

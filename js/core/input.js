@@ -1,4 +1,4 @@
-// Keyboard + pointer-lock mouse input with a drag fallback.
+// Keyboard + mouse (pointer lock) + touch input.
 export class Input {
   constructor(canvas) {
     this.canvas = canvas;
@@ -10,6 +10,9 @@ export class Input {
     this.dragging = false;
     this.mouseDown = false;
     this.enabled = false;
+    this.touchMode = false;
+    // Written by TouchControls; joystick axes are -1..1, +y = forward.
+    this.touch = { moveX: 0, moveY: 0, fire: false, boost: false };
     this.onLockChange = null;
     this.onFirstInteract = null;
 
@@ -28,17 +31,15 @@ export class Input {
     };
     this._onKeyUp = (e) => this.keys.delete(e.code);
     this._onMouseMove = (e) => {
-      if (!this.enabled) return;
-      if (this.locked) {
-        this.lookX += e.movementX || 0;
-        this.lookY += e.movementY || 0;
-      } else if (this.dragging) {
+      if (!this.enabled || this.touchMode) return;
+      if (this.locked || this.dragging) {
         this.lookX += e.movementX || 0;
         this.lookY += e.movementY || 0;
       }
     };
     this._onDown = (e) => {
       if (this.onFirstInteract) this.onFirstInteract();
+      if (this.touchMode) return;
       if (e.button === 0) {
         this.pressed.add('Mouse0');
         this.dragging = true;
@@ -70,7 +71,17 @@ export class Input {
     });
   }
 
+  setTouchMode(on) {
+    this.touchMode = !!on;
+    if (on) {
+      this.releaseLock();
+      this.mouseDown = false;
+      this.dragging = false;
+    }
+  }
+
   requestLock() {
+    if (this.touchMode) return;
     if (document.pointerLockElement !== this.canvas && this.canvas.requestPointerLock) {
       const p = this.canvas.requestPointerLock();
       if (p && p.catch) p.catch(() => {});
@@ -86,10 +97,36 @@ export class Input {
   }
 
   fireHeld() {
-    return this.down('Space') || this.down('KeyF') || this.mouseDown;
+    return this.down('Space') || this.down('KeyF') || this.mouseDown || (this.touchMode && this.touch.fire);
   }
 
-  /** Consume accumulated mouse look (radians handled by caller). */
+  boostHeld() {
+    return this.down('ShiftLeft') || this.down('ShiftRight') || (this.touchMode && this.touch.boost);
+  }
+
+  /** Combined analog movement from keyboard + virtual stick. */
+  moveAxes() {
+    let fwd =
+      (this.down('KeyW') || this.down('ArrowUp') ? 1 : 0) -
+      (this.down('KeyS') || this.down('ArrowDown') ? 1 : 0);
+    let side =
+      (this.down('KeyD') || this.down('ArrowRight') ? 1 : 0) -
+      (this.down('KeyA') || this.down('ArrowLeft') ? 1 : 0);
+    if (this.touchMode) {
+      fwd += this.touch.moveY;
+      side += this.touch.moveX;
+    }
+    return {
+      fwd: fwd < -1 ? -1 : fwd > 1 ? 1 : fwd,
+      side: side < -1 ? -1 : side > 1 ? 1 : side,
+    };
+  }
+
+  verticalAxis() {
+    return (this.down('KeyE') ? 1 : 0) - (this.down('KeyQ') ? 1 : 0);
+  }
+
+  /** Consume accumulated look delta in pixels (touch) / points (mouse). */
   consumeLook() {
     const x = this.lookX;
     const y = this.lookY;
@@ -109,6 +146,10 @@ export class Input {
       this.pressed.clear();
       this.dragging = false;
       this.mouseDown = false;
+      this.touch.fire = false;
+      this.touch.boost = false;
+      this.touch.moveX = 0;
+      this.touch.moveY = 0;
     }
   }
 }

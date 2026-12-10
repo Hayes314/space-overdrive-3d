@@ -16,11 +16,17 @@ import { Radar } from './ui/radar.js';
 import { HUD } from './ui/hud.js';
 import { Screens, loadSettings, saveSettings, loadBest, saveBest } from './ui/screens.js';
 import { clamp } from './core/mathx.js';
+import { isTouchDevice, resolveQuality } from './core/device.js';
+import { TouchControls } from './core/touch.js';
 
 export class Game {
   constructor(canvas) {
     this.canvas = canvas;
     this.settings = loadSettings();
+    this.isTouch = isTouchDevice();
+    this.quality = resolveQuality(this.settings.quality);
+    this.maxEnemies = this.quality === 'low' ? 95 : this.quality === 'medium' ? 140 : CONFIG.waves.maxEnemies;
+    document.body.classList.toggle('touch', this.isTouch);
     this.state = 'menu';
     this.time = 0;
     this.menuTime = 0;
@@ -38,7 +44,7 @@ export class Game {
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: this.settings.quality !== 'low',
+      antialias: this.quality !== 'low',
       powerPreference: 'high-performance',
       alpha: false,
       stencil: false,
@@ -57,9 +63,10 @@ export class Game {
     this.audio.setVolume(this.settings.volume);
     this.audio.setMuted(this.settings.muted);
     this.input = new Input(canvas);
+    this.input.setTouchMode(this.isTouch);
 
-    this.environment = new Environment(this.scene, this.settings.quality);
-    this.effects = new Effects(this.scene, this.settings.quality);
+    this.environment = new Environment(this.scene, this.quality);
+    this.effects = new Effects(this.scene, this.quality);
     this.player = new Player(this);
     this.player.cockpit.group.visible = false;
     this.projectiles = new Projectiles(this);
@@ -68,6 +75,8 @@ export class Game {
     this.director = new WaveDirector(this.diff);
     this.radar = new Radar(this);
     this.hud = new HUD(this);
+    this.touch = new TouchControls(this);
+    if (this.isTouch) this.player.cockpit.setCompact(true);
     this.screens = new Screens(this);
 
     this.hud.hide();
@@ -116,18 +125,24 @@ export class Game {
     this.director = new WaveDirector(this.diff);
     this.player.reset();
     this.player.xpNeed = xpForLevel(1);
-    this.player.cockpit.group.visible = true;
     this.hud.show();
     this.hud.hideBoss();
     this.hud.warningTimer = 0;
     this.hud.el.warning.classList.add('hidden');
     this.screens.hideAll();
     this.state = 'playing';
+    this._updateCockpitVisibility();
     this._setCursorHidden(true);
+    this.touch.setEnabled(true);
     this.input.setEnabled(true);
     this.input.requestLock();
+    this.hud.el.hint.textContent = this.isTouch
+      ? '左側拖曳移動 · 右側拖曳轉向 · FIRE 開火'
+      : '滑鼠轉向 · WASD 機動 · 左鍵開火 · Shift 超頻 · Esc 暫停';
     this.hud.toast('WAVE 01 · 出擊', 2.4);
-    this.hud.toast('滑鼠轉向 · WASD 機動 · 左鍵開火', 4.2);
+    if (!this.isTouch) {
+      this.hud.toast('滑鼠轉向 · WASD 機動 · 左鍵開火', 4.2);
+    }
     this.environment.update(0.016, this.player.pos, 0);
     this.player.syncCamera();
   }
@@ -136,6 +151,7 @@ export class Game {
     if (this.state !== 'playing') return;
     this.state = 'paused';
     this._setCursorHidden(false);
+    this.touch.setEnabled(false);
     this.input.setEnabled(false);
     this.input.releaseLock();
     this.audio.stopEngine();
@@ -147,7 +163,9 @@ export class Game {
     if (this.state !== 'paused') return;
     this.screens.hideAll();
     this.state = 'playing';
+    this._updateCockpitVisibility();
     this._setCursorHidden(true);
+    this.touch.setEnabled(true);
     this.input.setEnabled(true);
     this.input.requestLock();
     this.hud.el.hint.classList.remove('hidden');
@@ -160,6 +178,7 @@ export class Game {
     this.screens.hideAll();
     this.screens.showMenu();
     this.hud.hide();
+    this.touch.setEnabled(false);
     this.input.setEnabled(false);
     this.input.releaseLock();
     this.audio.stopEngine();
@@ -177,6 +196,7 @@ export class Game {
     this.state = 'dying';
     this._setCursorHidden(false);
     this.deathTimer = 1.5;
+    this.touch.setEnabled(false);
     this.input.setEnabled(false);
     this.input.releaseLock();
     this.audio.explode(true, 0);
@@ -228,6 +248,7 @@ export class Game {
     this.pendingLevels = Math.max(0, this.pendingLevels - 1);
     this.state = 'levelup';
     this._setCursorHidden(false);
+    this.touch.setEnabled(false);
     this.input.setEnabled(false);
     this.input.releaseLock();
     this.currentChoices = rollUpgrades(this.player.owned, Math.random, 3);
@@ -247,6 +268,7 @@ export class Game {
       this.state = 'playing';
       this.screens.hideAll();
       this._setCursorHidden(true);
+      this.touch.setEnabled(true);
       this.input.setEnabled(true);
       this.input.requestLock();
     }
@@ -291,6 +313,8 @@ export class Game {
       if (!locked && this.state === 'playing') this.pause();
     };
     window.addEventListener('resize', () => this._onResize());
+    window.addEventListener('orientationchange', () => setTimeout(() => this._onResize(), 260));
+    window.visualViewport?.addEventListener('resize', () => this._onResize());
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && this.state === 'playing') this.pause();
     });
@@ -307,18 +331,30 @@ export class Game {
     });
   }
 
+  _updateCockpitVisibility() {
+    const show = this.state !== 'menu' && this.state !== 'dead' &&
+      !(this.isTouch && this.camera.aspect < 0.95);
+    this.player.cockpit.group.visible = show;
+  }
+
   _onResize() {
     const w = window.innerWidth;
     const h = window.innerHeight;
     this.camera.aspect = w / h;
+    this.baseFov = w / h >= 1
+      ? CONFIG.fov
+      : Math.min(100, (2 * Math.atan(Math.tan((CONFIG.fov * Math.PI) / 360) / Math.max(0.5, w / h)) * 180) / Math.PI);
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
     this.hud._radarRectDirty = true;
+    if (this.player) this._updateCockpitVisibility();
   }
 
   applyQuality() {
-    const q = this.settings.quality;
-    const max = q === 'low' ? 1 : q === 'medium' ? 1.5 : 2;
+    this.quality = resolveQuality(this.settings.quality);
+    const q = this.quality;
+    this.maxEnemies = q === 'low' ? 95 : q === 'medium' ? 140 : CONFIG.waves.maxEnemies;
+    const max = q === 'low' ? 1.25 : q === 'medium' ? 1.6 : 2;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, max));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     if (this.hud) this.hud._radarRectDirty = true;
@@ -414,6 +450,26 @@ export class Game {
       this.radar.setRect(rect);
       this.radar.render(this.renderer);
     }
+  }
+
+  /** Enemy nearest to the crosshair, for mobile aim assist. */
+  aimAssistTarget() {
+    const p = this.player;
+    if (!this._assistTmp) this._assistTmp = new THREE.Vector3();
+    const v = this._assistTmp;
+    let best = null;
+    let bestDot = 0.965;
+    for (const e of this.enemies.list) {
+      if (!e.alive) continue;
+      if (e.pos.distanceToSquared(p.pos) > 760 * 760) continue;
+      v.copy(e.pos).sub(p.pos).normalize();
+      const dot = v.dot(p.forward);
+      if (dot > bestDot) {
+        bestDot = dot;
+        best = e;
+      }
+    }
+    return best;
   }
 
   // ------------------------------------------------------------- debug hooks

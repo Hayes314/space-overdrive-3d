@@ -2,8 +2,11 @@
 <html lang="zh-Hant">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#03060e" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="format-detection" content="telephone=no" />
     <meta name="description" content="NEON OVERDRIVE 3D — 第一人稱 3D 無限生存射擊，內建立體 3D 雷達。" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%2303060e' stroke='%235ce8ff' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='4' fill='none' stroke='%23ff3d8b' stroke-width='2'/%3E%3Cpath d='M16 1v6M16 25v6M1 16h6M25 16h6' stroke='%235ce8ff' stroke-width='2'/%3E%3C/svg%3E" />
     <title>NEON OVERDRIVE 3D — 第一人稱無限生存</title>
@@ -103,7 +106,22 @@
 
       <div id="dmg-dir" class="dmg-dir"><span></span></div>
       <div id="vignette" class="vignette"></div>
+
+      <!-- touch controls (only on coarse pointers) -->
+      <div id="touch-ui" class="touch-ui hidden">
+        <div id="touch-hint" class="touch-hint">左側拖曳移動 · 右側拖曳轉向 · FIRE 開火</div>
+        <div id="touch-stick" class="touch-stick">
+          <span class="stick-base"></span>
+          <span id="touch-knob" class="stick-knob"></span>
+        </div>
+        <div class="touch-actions">
+          <button id="touch-boost" class="touch-btn boost" aria-label="Boost"><b>⚡</b><span>BOOST</span></button>
+          <button id="touch-fire" class="touch-btn fire" aria-label="Fire"><b>◉</b><span>FIRE</span></button>
+        </div>
+      </div>
     </div>
+
+    <div id="rotate-hint" class="rotate-hint"><span>↻</span> 建議橫向遊玩</div>
 
     <!-- ============================ SCREENS ============================ -->
     <section id="menu" class="screen active">
@@ -133,6 +151,7 @@
             <button id="btn-settings" class="btn-ghost">設定</button>
           </div>
           <div class="best-row"><span>本難度最高分</span><b id="best-score">0</b><span class="sep">/</span><span>全難度</span><b id="best-all">0</b></div>
+          <p class="touch-note">觸控 · 左側拖曳移動 · 右側拖曳轉向 · 按住 FIRE 開火</p>
         </div>
 
         <aside class="menu-aside">
@@ -145,7 +164,7 @@
               <div class="holo-sweep"></div>
               <div class="holo-blip b1"></div>
               <div class="holo-blip b2"></div>
-              <div class="holo-blip b3 boss"></div>
+              <div class="holo-blip b3 holo-boss"></div>
               <div class="holo-core"></div>
             </div>
             <p>十字線＝機首方向。光點的高度代表敵機的上下方位，垂直細線＝高度落差。</p>
@@ -218,6 +237,10 @@
             <div><kbd>Shift</kbd><span>超頻推進（耗能）</span></div>
             <div><kbd>Esc / P</kbd><span>暫停</span></div>
             <div><kbd>1 2 3</kbd><span>升級時快速選擇</span></div>
+            <div><kbd>左側拖曳</kbd><span>觸控移動（浮動搖桿）</span></div>
+            <div><kbd>右側拖曳</kbd><span>觸控轉向</span></div>
+            <div><kbd>FIRE</kbd><span>按住開火</span></div>
+            <div><kbd>BOOST</kbd><span>按住超頻推進</span></div>
           </div>
           <h4>怎麼讀 3D 雷達</h4>
           <ul class="tips">
@@ -232,6 +255,7 @@
             <li>擊殺掉落水晶 → 升級 → 疊加傷害、射速、無人機與光刃。</li>
             <li>精英死亡會產生 140m 範圍爆炸，別貼身補刀。</li>
             <li>護盾在 3.6 秒未受擊後自動回復。</li>
+            <li>iPhone / iPad：橫向遊玩，左半螢幕拖曳移動、右半螢幕拖曳轉向，右下按住 FIRE／BOOST。</li>
           </ul>
         </div>
       </div>
@@ -266,13 +290,19 @@
             <span>靜音</span>
             <input id="cfg-mute" type="checkbox" />
           </label>
+          <label class="setting row">
+            <span class="setting-label">瞄準輔助<span class="setting-hint">子彈會輕微偏向準星附近的敵機，觸控時建議開啟</span></span>
+            <input id="cfg-assist" type="checkbox" />
+          </label>
           <label class="setting">
-            <span>畫質（下次出擊生效）</span>
+            <span>畫質（部分效果下次出擊生效）</span>
             <select id="cfg-quality">
+              <option value="auto">自動 — 依裝置</option>
               <option value="low">低 — 流暢</option>
               <option value="medium">中</option>
               <option value="high">高 — 完整特效</option>
             </select>
+            <span id="cfg-quality-note" class="setting-note"></span>
           </label>
           <p class="setting-note">設定會自動儲存在此瀏覽器。最高分同樣保存在本機。</p>
         </div>

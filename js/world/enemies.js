@@ -481,7 +481,8 @@ export class EnemyManager {
   }
 
   spawn(type, pos, opts = {}) {
-    const cap = this.game.diff.id === 'overdrive' ? CONFIG.waves.maxEnemies - 20 : CONFIG.waves.maxEnemies;
+    const baseCap = this.game.maxEnemies || CONFIG.waves.maxEnemies;
+    const cap = this.game.diff.id === 'overdrive' ? baseCap - 15 : baseCap;
     if (this.list.length >= cap) return null;
     const enemy = new Enemy(this, type, pos, opts);
     this.list.push(enemy);

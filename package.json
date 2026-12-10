@@ -1,9 +1,9 @@
 {
   "name": "space-overdrive-3d",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
-  "description": "NEON OVERDRIVE 3D — first-person 3D infinite survivor with a real 3D radar",
+  "description": "NEON OVERDRIVE 3D — first-person 3D infinite survivor with a 3D radar, desktop and touch controls",
   "scripts": {
     "start": "python3 -m http.server 8080",
     "dev": "python3 -m http.server 8080",
