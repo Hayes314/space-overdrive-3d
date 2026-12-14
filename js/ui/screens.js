@@ -14,6 +14,7 @@ export function loadSettings() {
     quality: 'auto',
     muted: false,
     aimAssist: isTouchDevice(),
+    autoFire: false,
   };
   try {
     const raw = localStorage.getItem(STORE_KEY);
@@ -135,6 +136,9 @@ export class Screens {
       this.game.settings.aimAssist = e.target.checked;
       saveSettings(this.game.settings);
     });
+    this.$('cfg-autofire').addEventListener('change', (e) => {
+      this.game.setAutoFire(e.target.checked);
+    });
     this.$('cfg-mute').addEventListener('change', (e) => {
       this.game.settings.muted = e.target.checked;
       this.game.audio.setMuted(e.target.checked);
@@ -152,6 +156,7 @@ export class Screens {
     this.$('cfg-quality').value = s.quality;
     this.$('cfg-mute').checked = !!s.muted;
     this.$('cfg-assist').checked = !!s.aimAssist;
+    this.$('cfg-autofire').checked = !!s.autoFire;
     const q = this.game.quality;
     this.$('cfg-quality-note').textContent = q === 'low'
       ? '目前：低（粒子與星空已精簡）'

@@ -100,9 +100,13 @@
         <div class="weapon-line"><span>MX-9 PLASMA</span><span class="ammo">∞</span></div>
       </section>
 
+      <button id="btn-auto" class="auto-btn" aria-pressed="false" title="自動開火 (T)">
+        <i></i><span>AUTO</span><kbd>T</kbd>
+      </button>
+
       <div id="killfeed" class="killfeed"></div>
       <div id="toasts" class="toasts"></div>
-      <div id="hint-line" class="hint-line">滑鼠轉向 · WASD 機動 · 左鍵開火 · Shift 超頻 · Esc 暫停</div>
+      <div id="hint-line" class="hint-line">滑鼠轉向 · WASD 機動 · 左鍵／T 自動開火 · Shift 超頻 · Esc 暫停</div>
 
       <div id="dmg-dir" class="dmg-dir"><span></span></div>
       <div id="vignette" class="vignette"></div>
@@ -115,6 +119,7 @@
           <span id="touch-knob" class="stick-knob"></span>
         </div>
         <div class="touch-actions">
+          <button id="touch-auto" class="touch-btn auto" aria-label="Auto fire" aria-pressed="false"><b>∞</b><span>AUTO</span></button>
           <button id="touch-boost" class="touch-btn boost" aria-label="Boost"><b>⚡</b><span>BOOST</span></button>
           <button id="touch-fire" class="touch-btn fire" aria-label="Fire"><b>◉</b><span>FIRE</span></button>
         </div>
@@ -177,7 +182,7 @@
         </aside>
       </div>
       <footer class="menu-foot">
-        <span>WASD 機動</span><span>滑鼠瞄準</span><span>左鍵開火</span><span>Shift 超頻推進</span><span>Esc 暫停</span>
+        <span>WASD 機動</span><span>滑鼠瞄準</span><span>左鍵開火</span><span>T 自動開火</span><span>Shift 超頻推進</span><span>Esc 暫停</span>
       </footer>
     </section>
 
@@ -241,6 +246,7 @@
             <div><kbd>右側拖曳</kbd><span>觸控轉向</span></div>
             <div><kbd>FIRE</kbd><span>按住開火</span></div>
             <div><kbd>BOOST</kbd><span>按住超頻推進</span></div>
+            <div><kbd>AUTO / T</kbd><span>切換自動持續開火</span></div>
           </div>
           <h4>怎麼讀 3D 雷達</h4>
           <ul class="tips">
@@ -293,6 +299,10 @@
           <label class="setting row">
             <span class="setting-label">瞄準輔助<span class="setting-hint">子彈會輕微偏向準星附近的敵機，觸控時建議開啟</span></span>
             <input id="cfg-assist" type="checkbox" />
+          </label>
+          <label class="setting row">
+            <span class="setting-label">自動開火<span class="setting-hint">持續開火，不需要按住 FIRE／左鍵（快捷鍵 T）</span></span>
+            <input id="cfg-autofire" type="checkbox" />
           </label>
           <label class="setting">
             <span>畫質（部分效果下次出擊生效）</span>

@@ -9,6 +9,7 @@ export class Input {
     this.locked = false;
     this.dragging = false;
     this.mouseDown = false;
+    this.autoFire = false;
     this.enabled = false;
     this.touchMode = false;
     // Written by TouchControls; joystick axes are -1..1, +y = forward.
@@ -97,7 +98,7 @@ export class Input {
   }
 
   fireHeld() {
-    return this.down('Space') || this.down('KeyF') || this.mouseDown || (this.touchMode && this.touch.fire);
+    return this.autoFire || this.down('Space') || this.down('KeyF') || this.mouseDown || (this.touchMode && this.touch.fire);
   }
 
   boostHeld() {

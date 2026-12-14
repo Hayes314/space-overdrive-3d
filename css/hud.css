@@ -1351,3 +1351,88 @@ body.touch .lock-bracket {
     width: 142px;
   }
 }
+
+/* -------- auto fire toggle -------- */
+.auto-btn {
+  position: absolute;
+  right: var(--hud-pad);
+  top: 146px;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border: 1px solid rgba(92, 232, 255, 0.22);
+  background: rgba(6, 15, 26, 0.6);
+  color: rgba(200, 240, 255, 0.55);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  transition: color 0.2s, border-color 0.2s, background 0.2s, box-shadow 0.2s;
+}
+
+.auto-btn:hover {
+  color: #eafcff;
+  border-color: rgba(92, 232, 255, 0.5);
+}
+
+.auto-btn i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(92, 232, 255, 0.3);
+}
+
+.auto-btn kbd {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  font-size: 8px;
+}
+
+.auto-btn.active {
+  color: #ffd0e2;
+  border-color: rgba(255, 61, 139, 0.7);
+  background: rgba(255, 61, 139, 0.12);
+  box-shadow: 0 0 22px rgba(255, 61, 139, 0.22);
+}
+
+.auto-btn.active i {
+  background: var(--pink);
+  box-shadow: 0 0 10px var(--pink);
+  animation: blip 0.9s infinite;
+}
+
+body.touch .auto-btn {
+  display: none;
+}
+
+.touch-btn.auto {
+  width: 54px;
+  height: 54px;
+  margin-bottom: 16px;
+  border-color: rgba(255, 61, 139, 0.32);
+  font-size: 7px;
+}
+
+.touch-btn.auto b {
+  font-size: 18px;
+}
+
+.touch-btn.auto.active {
+  background: rgba(255, 61, 139, 0.3);
+  border-color: rgba(255, 61, 139, 0.85);
+  box-shadow: 0 0 28px rgba(255, 61, 139, 0.45);
+}
+
+.touch-btn.auto.active b {
+  color: #fff;
+}
+
+@media (min-width: 900px) and (min-height: 560px) {
+  body.touch .touch-btn.auto {
+    width: 62px;
+    height: 62px;
+  }
+}

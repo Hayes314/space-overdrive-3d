@@ -43,6 +43,7 @@ export class HUD {
       hitmarker: $('hitmarker'),
       paused: $('paused-hint'),
       hint: $('hint-line'),
+      autoBtn: $('btn-auto'),
     };
     this.cache = {};
     this.vignette = 0;
@@ -55,6 +56,15 @@ export class HUD {
     this.radarRect = null;
     window.addEventListener('resize', () => (this._radarRectDirty = true));
     if (this.el.radarRange) this.el.radarRange.textContent = `${CONFIG.radarRange}m`;
+    this.el.autoBtn?.addEventListener('click', () => this.game.toggleAutoFire());
+  }
+
+  setAutoFire(on) {
+    const btn = this.el.autoBtn;
+    if (btn) {
+      btn.classList.toggle('active', !!on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
   }
 
   show() {

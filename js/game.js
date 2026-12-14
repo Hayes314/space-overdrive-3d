@@ -105,6 +105,23 @@ export class Game {
     }
   }
 
+  setAutoFire(on) {
+    this.settings.autoFire = !!on;
+    this.input.autoFire = !!on;
+    saveSettings(this.settings);
+    this.hud?.setAutoFire(!!on);
+    this.touch?.setAutoFire(!!on);
+    const box = document.getElementById('cfg-autofire');
+    if (box) box.checked = !!on;
+  }
+
+  toggleAutoFire() {
+    const on = !this.input.autoFire;
+    this.setAutoFire(on);
+    this.audio.uiClick();
+    this.hud?.toast(on ? 'AUTO FIRE 開啟' : 'AUTO FIRE 關閉', 1.2);
+  }
+
   start(diffId = 'normal') {
     this.audio.init();
     this.diffId = diffId;
@@ -135,6 +152,9 @@ export class Game {
     this._setCursorHidden(true);
     this.touch.setEnabled(true);
     this.input.setEnabled(true);
+    this.input.autoFire = !!this.settings.autoFire;
+    this.hud.setAutoFire(this.input.autoFire);
+    this.touch.setAutoFire(this.input.autoFire);
     this.input.requestLock();
     this.hud.el.hint.textContent = this.isTouch
       ? '左側拖曳移動 · 右側拖曳轉向 · FIRE 開火'
@@ -167,6 +187,9 @@ export class Game {
     this._setCursorHidden(true);
     this.touch.setEnabled(true);
     this.input.setEnabled(true);
+    this.input.autoFire = !!this.settings.autoFire;
+    this.hud.setAutoFire(this.input.autoFire);
+    this.touch.setAutoFire(this.input.autoFire);
     this.input.requestLock();
     this.hud.el.hint.classList.remove('hidden');
   }
@@ -324,6 +347,8 @@ export class Game {
         else if (this.state === 'playing') this.pause();
       } else if (e.code === 'KeyP' && this.state === 'playing') {
         this.pause();
+      } else if (e.code === 'KeyT' && (this.state === 'playing' || this.state === 'paused')) {
+        this.toggleAutoFire();
       }
     });
     this.canvas.addEventListener('mousedown', () => {
