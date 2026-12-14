@@ -3,6 +3,7 @@ import * as THREE from '../../vendor/three.module.js';
 import { ENEMY_TYPES, SPAWN_TABLE, CONFIG } from '../config.js';
 import { enemyHpScale, enemyDamageScale } from '../systems/waves.js';
 import { glowSprite } from '../core/assets.js';
+import { shipModel, hullMaterial, glowMaterial, edgeMaterial } from './shipmodels.js';
 import { clamp, randRange } from '../core/mathx.js';
 
 const tmp1 = new THREE.Vector3();
@@ -11,221 +12,164 @@ const tmp3 = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 
 // ------------------------------------------------------------------ shared art
-function coneZ(radius, height, seg) {
-  const g = new THREE.ConeGeometry(radius, height, seg);
-  g.rotateX(Math.PI / 2);
-  return g;
-}
-
-const GEO = {
-  chaserBody: coneZ(2.3, 7.2, 4),
-  chaserWing: new THREE.BoxGeometry(0.3, 2.4, 3.0),
-  speederBody: coneZ(1.35, 5.6, 6),
-  speederWing: new THREE.BoxGeometry(4.8, 0.16, 1.5),
-  splitterBody: new THREE.IcosahedronGeometry(4.3, 0),
-  splitterCore: new THREE.IcosahedronGeometry(2.1, 0),
-  shardBody: new THREE.OctahedronGeometry(2.1, 0),
-  sniperBody: new THREE.OctahedronGeometry(2.4, 0),
-  sniperBarrel: new THREE.CylinderGeometry(0.24, 0.3, 7, 6).rotateX(Math.PI / 2),
-  tankHull: new THREE.BoxGeometry(9, 5.4, 12),
-  tankPod: new THREE.BoxGeometry(2.6, 6.4, 8),
-  bossHull: new THREE.BoxGeometry(36, 15, 52),
-  bossSpine: new THREE.BoxGeometry(7, 28, 24),
-  bossWing: new THREE.BoxGeometry(50, 2.2, 17),
-  bossCore: new THREE.IcosahedronGeometry(8, 1),
-  bossTurret: new THREE.CylinderGeometry(2, 2.4, 7, 6).rotateX(Math.PI / 2),
-  bossRing: new THREE.TorusGeometry(34, 0.9, 6, 64),
+const BOSS_GEO = {
+  hull: new THREE.BoxGeometry(36, 15, 52),
+  spine: new THREE.BoxGeometry(7, 28, 24),
+  wing: new THREE.BoxGeometry(50, 2.2, 17),
+  core: new THREE.IcosahedronGeometry(8, 1),
+  turret: new THREE.CylinderGeometry(2, 2.4, 7, 6).rotateX(Math.PI / 2),
+  ring: new THREE.TorusGeometry(34, 0.9, 6, 64),
+  outer: new THREE.TorusGeometry(46, 0.5, 4, 64),
+  pod: new THREE.BoxGeometry(6, 8, 22),
 };
+const BOSS_MAT = {};
+const BOSS_EDGE_MAT = {};
+const BOSS_EDGE_GEO = new WeakMap();
 
-const MAT = {};
-const ELITE_AURA_GEO = new THREE.IcosahedronGeometry(1, 1);
-function bodyMaterial(type, color) {
-  if (!MAT[type]) {
-    MAT[type] = new THREE.MeshStandardMaterial({
+function bossMaterial(color) {
+  if (!BOSS_MAT[color]) {
+    BOSS_MAT[color] = new THREE.MeshStandardMaterial({
       color: 0x0e1626,
       metalness: 0.82,
       roughness: 0.32,
-      emissive: new THREE.Color(color).multiplyScalar(0.55),
+      emissive: new THREE.Color(color).multiplyScalar(0.5),
       emissiveIntensity: 1.1,
     });
   }
-  return MAT[type];
+  return BOSS_MAT[color];
 }
-const EDGE_MAT = {};
-function edgeMaterial(color) {
-  if (!EDGE_MAT[color]) {
-    EDGE_MAT[color] = new THREE.LineBasicMaterial({
+
+function bossEdgeMaterial(color) {
+  if (!BOSS_EDGE_MAT[color]) {
+    BOSS_EDGE_MAT[color] = new THREE.LineBasicMaterial({
       color,
       transparent: true,
-      opacity: 0.95,
+      opacity: 0.75,
       blending: THREE.AdditiveBlending,
     });
   }
-  return EDGE_MAT[color];
+  return BOSS_EDGE_MAT[color];
 }
 
-const EDGE_GEO = new WeakMap();
-function edgeGeometry(geo) {
-  let e = EDGE_GEO.get(geo);
-  if (!e) {
-    e = new THREE.EdgesGeometry(geo, 24);
-    EDGE_GEO.set(geo, e);
+function bossEdges(group, geo, color, pos) {
+  let edges = BOSS_EDGE_GEO.get(geo);
+  if (!edges) {
+    edges = new THREE.EdgesGeometry(geo, 24);
+    BOSS_EDGE_GEO.set(geo, edges);
   }
-  return e;
+  const line = new THREE.LineSegments(edges, bossEdgeMaterial(color));
+  if (pos) line.position.copy(pos);
+  group.add(line);
+  return line;
 }
 
-function addEdges(group, geo, color) {
-  const e = new THREE.LineSegments(edgeGeometry(geo), edgeMaterial(color));
-  group.add(e);
-  return e;
-}
-
-function buildMesh(type, def, elite) {
+function buildBossMesh(def) {
   const g = new THREE.Group();
-  const mat = bodyMaterial(type, def.color);
+  const mat = bossMaterial(def.color);
   const color = def.color;
-  if (type === 'chaser') {
-    const body = new THREE.Mesh(GEO.chaserBody, mat);
-    g.add(body);
-    addEdges(g, GEO.chaserBody, color);
-    for (const s of [-1, 1]) {
-      const w = new THREE.Mesh(GEO.chaserWing, mat);
-      w.position.set(s * 2.1, 0, 0.4);
-      w.rotation.z = s * 0.5;
-      g.add(w);
-    }
-    const core = glowSprite(color, 6.5, 0.8);
-    core.position.z = -0.6;
-    g.add(core);
-  } else if (type === 'speeder') {
-    g.add(new THREE.Mesh(GEO.speederBody, mat));
-    addEdges(g, GEO.speederBody, color);
-    for (const s of [-1, 1]) {
-      const w = new THREE.Mesh(GEO.speederWing, mat);
-      w.position.set(s * 2.2, 0, -0.5);
-      w.rotation.y = s * 0.42;
-      g.add(w);
-    }
-    const core = glowSprite(color, 5, 0.85);
-    core.position.z = -1.6;
-    g.add(core);
-  } else if (type === 'splitter') {
-    g.add(new THREE.Mesh(GEO.splitterBody, mat));
-    addEdges(g, GEO.splitterBody, color);
-    const core = new THREE.Mesh(GEO.splitterCore, new THREE.MeshBasicMaterial({ color }));
-    g.add(core);
-    const glow = glowSprite(color, 14, 0.55);
-    g.add(glow);
-  } else if (type === 'shard') {
-    g.add(new THREE.Mesh(GEO.shardBody, mat));
-    addEdges(g, GEO.shardBody, color);
-    const glow = glowSprite(color, 7, 0.7);
-    g.add(glow);
-  } else if (type === 'sniper') {
-    const body = new THREE.Mesh(GEO.sniperBody, mat);
-    body.scale.set(0.9, 0.9, 1.7);
-    g.add(body);
-    addEdges(g, GEO.sniperBody, color);
-    const barrel = new THREE.Mesh(GEO.sniperBarrel, mat);
-    barrel.position.z = 3.6;
-    g.add(barrel);
-    const tip = glowSprite(color, 3.4, 0.9);
-    tip.position.z = 6.4;
-    g.add(tip);
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(2.6, 0.1, 4, 20),
-      new THREE.MeshBasicMaterial({ color })
-    );
-    ring.rotation.x = Math.PI / 2;
-    g.add(ring);
-  } else if (type === 'tank') {
-    g.add(new THREE.Mesh(GEO.tankHull, mat));
-    addEdges(g, GEO.tankHull, color);
-    for (const s of [-1, 1]) {
-      const pod = new THREE.Mesh(GEO.tankPod, mat);
-      pod.position.set(s * 5.4, -0.2, -0.5);
-      g.add(pod);
-    }
-    const ram = new THREE.Mesh(coneZ(2.6, 6, 4), mat);
-    ram.position.z = 8;
-    g.add(ram);
-    const slitMat = new THREE.MeshBasicMaterial({ color });
-    const slit = new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.5, 0.5), slitMat);
-    slit.position.set(0, 1.2, 6.1);
-    g.add(slit);
-    const glow = glowSprite(color, 16, 0.35);
-    g.add(glow);
-  } else if (type === 'dreadnought') {
-    const hull = new THREE.Mesh(GEO.bossHull, mat);
-    g.add(hull);
-    addEdges(g, GEO.bossHull, color);
-    const spine = new THREE.Mesh(GEO.bossSpine, mat);
-    spine.position.set(0, 15, -4);
-    g.add(spine);
-    addEdges(g, GEO.bossSpine, color).position.set(0, 15, -4);
-    for (const s of [-1, 1]) {
-      const wing = new THREE.Mesh(GEO.bossWing, mat);
-      wing.position.set(s * 31, -1, -2);
-      wing.rotation.z = s * -0.1;
-      g.add(wing);
-      addEdges(g, GEO.bossWing, color).position.copy(wing.position);
-      const pod = new THREE.Mesh(new THREE.BoxGeometry(6, 8, 22), mat);
-      pod.position.set(s * 20, 9, -2);
-      g.add(pod);
-      const turret = new THREE.Mesh(GEO.bossTurret, mat);
-      turret.position.set(s * 13, 9.5, 16);
+
+  g.add(new THREE.Mesh(BOSS_GEO.hull, mat));
+  bossEdges(g, BOSS_GEO.hull, color);
+
+  const spine = new THREE.Mesh(BOSS_GEO.spine, mat);
+  spine.position.set(0, 15, -4);
+  g.add(spine);
+  bossEdges(g, BOSS_GEO.spine, color, spine.position);
+
+  for (const s of [-1, 1]) {
+    const wing = new THREE.Mesh(BOSS_GEO.wing, mat);
+    wing.position.set(s * 31, -1, -2);
+    wing.rotation.z = s * -0.1;
+    g.add(wing);
+    bossEdges(g, BOSS_GEO.wing, color, wing.position);
+
+    const pod = new THREE.Mesh(BOSS_GEO.pod, mat);
+    pod.position.set(s * 20, 9, -2);
+    g.add(pod);
+
+    for (const [ty, tz] of [[9.5, 16], [-8, 12]]) {
+      const turret = new THREE.Mesh(BOSS_GEO.turret, mat);
+      turret.position.set(s * 13, ty, tz);
       g.add(turret);
-      const turret2 = new THREE.Mesh(GEO.bossTurret, mat);
-      turret2.position.set(s * 13, -8, 12);
-      g.add(turret2);
     }
-    const core = new THREE.Mesh(GEO.bossCore, new THREE.MeshBasicMaterial({ color: 0xffe6a0 }));
-    core.position.z = -14;
-    g.add(core);
-    const coreGlow = glowSprite(0xffcf66, 100, 0.85);
-    coreGlow.position.z = -14;
-    g.add(coreGlow);
-    const ring = new THREE.Mesh(
-      GEO.bossRing,
-      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending })
-    );
-    ring.position.z = -10;
-    g.add(ring);
-    const outer = new THREE.Mesh(
-      new THREE.TorusGeometry(46, 0.5, 4, 64),
-      new THREE.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending })
-    );
-    outer.position.z = -10;
-    g.add(outer);
-    g.userData.ring = ring;
-    g.userData.outerRing = outer;
-    g.userData.coreGlow = coreGlow;
   }
+
+  const core = new THREE.Mesh(BOSS_GEO.core, new THREE.MeshBasicMaterial({ color: 0xffe6a0 }));
+  core.position.z = -14;
+  g.add(core);
+  const coreGlow = glowSprite(0xffcf66, 100, 0.85);
+  coreGlow.position.z = -14;
+  g.add(coreGlow);
+
+  const ring = new THREE.Mesh(
+    BOSS_GEO.ring,
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending })
+  );
+  ring.position.z = -10;
+  g.add(ring);
+
+  const outer = new THREE.Mesh(
+    BOSS_GEO.outer,
+    new THREE.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending })
+  );
+  outer.position.z = -10;
+  g.add(outer);
+
+  g.userData.ring = ring;
+  g.userData.outerRing = outer;
+  g.userData.coreGlow = coreGlow;
+  return g;
+}
+
+function buildMesh(type, def, elite, quality = 'high') {
+  if (type === 'dreadnought') return buildBossMesh(def);
+
+  const g = new THREE.Group();
+  const model = shipModel(type);
+  if (model) {
+    const bodyMesh = new THREE.Mesh(model.hull, hullMaterial(type, elite));
+    bodyMesh.scale.setScalar(1.35);
+    g.add(bodyMesh);
+    if (model.glow) {
+      const glowMesh = new THREE.Mesh(model.glow, glowMaterial());
+      glowMesh.scale.setScalar(1.35);
+      g.add(glowMesh);
+    }
+    if (model.edges && quality !== 'low') {
+      const edgeLine = new THREE.LineSegments(model.edges, edgeMaterial(type, def.color));
+      edgeLine.scale.setScalar(1.35);
+      g.add(edgeLine);
+    }
+  }
+
+  // soft engine halo behind the ship
+  const halo = glowSprite(def.color, def.radius * 2.4, elite ? 0.48 : 0.3);
+  halo.position.z = -def.radius * 0.55;
+  g.add(halo);
 
   if (elite) {
-    const aura = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(1, 1),
-      new THREE.MeshBasicMaterial({
-        color: 0xffd166,
-        wireframe: true,
-        transparent: true,
-        opacity: 0.42,
-        blending: THREE.AdditiveBlending,
-      })
-    );
-    aura.scale.setScalar(def.radius * 1.35);
+    const auraMat = new THREE.MeshBasicMaterial({
+      color: 0xffd166,
+      transparent: true,
+      opacity: 0.42,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const aura = new THREE.Group();
+    const r = def.radius * 1.55;
+    const ringA = new THREE.Mesh(new THREE.TorusGeometry(r, 0.07, 4, 40), auraMat);
+    const ringB = new THREE.Mesh(new THREE.TorusGeometry(r * 0.82, 0.05, 4, 40), auraMat);
+    ringB.rotation.x = Math.PI / 2;
+    const ringC = new THREE.Mesh(new THREE.TorusGeometry(r * 0.68, 0.04, 4, 32), auraMat);
+    ringC.rotation.y = Math.PI / 2;
+    aura.add(ringA, ringB, ringC);
+    aura.userData.mat = auraMat;
     g.add(aura);
     g.userData.aura = aura;
   }
 
-  const aura = {
-    chaser: 10, speeder: 8, splitter: 20, shard: 9, sniper: 10, tank: 22,
-  }[type];
-  if (aura) {
-    g.add(glowSprite(color, aura, 0.32));
-  }
-
   const hitGlow = glowSprite(0xffffff, def.radius * 4.2, 0);
+  hitGlow.visible = false;
   g.add(hitGlow);
   g.userData.hitGlow = hitGlow;
   return g;
@@ -254,7 +198,7 @@ export class Enemy {
     this.speed = this.def.speed * (this.elite ? 1.22 : 1) * (0.94 + Math.random() * 0.12);
     this.vel = new THREE.Vector3();
     this.alive = true;
-    this.mesh = buildMesh(type, this.def, this.elite);
+    this.mesh = buildMesh(type, this.def, this.elite, this.game.quality);
     this.mesh.position.copy(pos);
     this.mesh.scale.setScalar(this.elite ? 1.15 : 1);
     this.pos = this.mesh.position;
@@ -343,6 +287,10 @@ export class Enemy {
     this.vel.lerp(desired, k);
     this.pos.addScaledVector(this.vel, dt);
     this.mesh.lookAt(player.pos);
+    if (behavior === 'chase' || behavior === 'weave') {
+      const lateral = this.vel.dot(tmp3.crossVectors(UP, dir));
+      this.mesh.rotateZ(clamp(lateral * 0.007, -0.55, 0.55));
+    }
     if (this.type === 'splitter') this.mesh.rotateZ(this.game.time * this.spin);
     if (this.type === 'dreadnought') {
       if (this.mesh.userData.ring) this.mesh.userData.ring.rotation.z += dt * 0.5;
@@ -353,9 +301,10 @@ export class Enemy {
       }
     }
     if (this.elite && this.mesh.userData.aura) {
-      this.mesh.userData.aura.rotation.x += dt * 0.8;
-      this.mesh.userData.aura.rotation.y += dt * 1.1;
-      this.mesh.userData.aura.material.opacity = 0.25 + 0.2 * Math.sin(this.game.time * 5 + this.phase);
+      const aura = this.mesh.userData.aura;
+      aura.rotation.y += dt * 0.9;
+      aura.rotation.z += dt * 0.45;
+      aura.userData.mat.opacity = 0.28 + 0.18 * Math.sin(this.game.time * 5 + this.phase);
     }
 
     // contact damage
@@ -376,8 +325,11 @@ export class Enemy {
 
     if (this.flash > 0) {
       this.flash = Math.max(0, this.flash - dt * 6);
-      const hg = this.mesh.userData.hitGlow;
-      if (hg) hg.material.opacity = this.flash * 0.9;
+    }
+    const hg = this.mesh.userData.hitGlow;
+    if (hg) {
+      hg.visible = this.flash > 0.02;
+      if (hg.visible) hg.material.opacity = this.flash * 0.9;
     }
     if (this.mesh.userData.aura) {
       this.mesh.userData.aura.visible = this.elite;
@@ -422,6 +374,7 @@ export class Enemy {
     if (!this.alive) return;
     this.hp -= amount;
     this.flash = 1;
+    if (this.mesh.userData.hitGlow) this.mesh.userData.hitGlow.visible = true;
     if (this.hp <= 0) this.die('damage');
   }
 
@@ -509,7 +462,7 @@ export class EnemyManager {
       Math.random() * 1.4 - 0.35,
       Math.random() * 2 - 1
     ).normalize();
-    const dist = randRange(290, 400);
+    const dist = randRange(300, 450);
     const pos = player.pos.clone().addScaledVector(dir, dist);
     const R = CONFIG.arenaRadius - 60;
     if (pos.length() > R) pos.setLength(R);
@@ -522,7 +475,7 @@ export class EnemyManager {
       .clone()
       .applyAxisAngle(new THREE.Vector3(0, 1, 0), randRange(-0.55, 0.55))
       .normalize();
-    const pos = player.pos.clone().addScaledVector(dir, 380);
+    const pos = player.pos.clone().addScaledVector(dir, 520);
     const R = CONFIG.arenaRadius - 80;
     if (pos.length() > R) pos.setLength(R);
     const boss = this.spawn('dreadnought', pos, { wave });

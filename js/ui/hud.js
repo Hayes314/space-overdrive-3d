@@ -1,5 +1,6 @@
 // DOM heads-up display: vitals, wave, score, boss bar, toasts, kill feed.
 import { fmt, fmtTime, clamp, radarLocal } from '../core/mathx.js';
+import { CONFIG } from '../config.js';
 
 export class HUD {
   constructor(game) {
@@ -53,7 +54,7 @@ export class HUD {
     this._radarRectDirty = true;
     this.radarRect = null;
     window.addEventListener('resize', () => (this._radarRectDirty = true));
-    if (this.el.radarRange) this.el.radarRange.textContent = '420m';
+    if (this.el.radarRange) this.el.radarRange.textContent = `${CONFIG.radarRange}m`;
   }
 
   show() {
