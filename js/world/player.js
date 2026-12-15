@@ -9,6 +9,9 @@ import { glowSprite } from '../core/assets.js';
 const tmpA = new THREE.Vector3();
 const tmpB = new THREE.Vector3();
 const tmpC = new THREE.Vector3();
+const AXIS_X = new THREE.Vector3(1, 0, 0);
+const AXIS_Y = new THREE.Vector3(0, 1, 0);
+const AXIS_Z = new THREE.Vector3(0, 0, 1);
 
 export class Player {
   constructor(game) {
@@ -16,8 +19,13 @@ export class Player {
     this.camera = game.camera;
     this.pos = new THREE.Vector3(0, 0, 0);
     this.vel = new THREE.Vector3();
-    this.yaw = 0;
-    this.pitch = 0;
+    // Full 6DOF orientation: no pitch clamp, so the view can roll straight
+    // through the north/south poles instead of getting stuck on an axis.
+    this.orientation = new THREE.Quaternion();
+    this.rollQuat = new THREE.Quaternion();
+    this.lookResidual = new THREE.Vector2(); // x = pitch rad/s, y = yaw rad/s
+    this.lookIdle = 0;
+    this._q = new THREE.Quaternion();
     this.roll = 0;
     this.alive = true;
 
@@ -61,8 +69,9 @@ export class Player {
     this.stats = createStats(this.base);
     this.pos.set(0, 0, 0);
     this.vel.set(0, 0, 0);
-    this.yaw = 0;
-    this.pitch = 0;
+    this.orientation.identity();
+    this.lookResidual.set(0, 0);
+    this.lookIdle = 0;
     this.roll = 0;
     this.hull = this.stats.maxHull;
     this.shield = this.stats.maxShield;
@@ -104,7 +113,7 @@ export class Player {
       this.cockpit.update(dt, 0, false);
       return;
     }
-    this._look(input);
+    this._look(input, dt);
     this._move(dt, input);
     this._weapon(dt, input);
     this._regen(dt);
@@ -124,25 +133,55 @@ export class Player {
     }
   }
 
-  _look(input) {
+  _rotateLocal(yaw, pitch) {
+    if (yaw) {
+      this._q.setFromAxisAngle(AXIS_Y, yaw);
+      this.orientation.multiply(this._q);
+    }
+    if (pitch) {
+      this._q.setFromAxisAngle(AXIS_X, pitch);
+      this.orientation.multiply(this._q);
+    }
+  }
+
+  _updateBasis() {
+    this.forward.set(0, 0, -1).applyQuaternion(this.orientation);
+    this.right.set(1, 0, 0).applyQuaternion(this.orientation);
+    this.up.set(0, 1, 0).applyQuaternion(this.orientation);
+  }
+
+  _look(input, dt = 0.016) {
     const look = input.consumeLook();
     const baseSens = input.touchMode ? 0.0046 : 0.0021;
     const sens = baseSens * (this.game.settings.sensitivity ?? 1);
     const inv = this.game.settings.invertY ? -1 : 1;
-    this.yaw -= look.x * sens;
-    this.pitch -= look.y * sens * inv;
-    this.pitch = clamp(this.pitch, -1.48, 1.48);
-    if (this.yaw > Math.PI) this.yaw -= Math.PI * 2;
-    if (this.yaw < -Math.PI) this.yaw += Math.PI * 2;
+    const yawDelta = -look.x * sens;
+    const pitchDelta = -look.y * sens * inv;
+
+    if (yawDelta !== 0 || pitchDelta !== 0) {
+      // Direct 1:1 rotation about the camera's own axes. No pitch clamp.
+      this._rotateLocal(yawDelta, pitchDelta);
+      // Remember the angular velocity for a light release glide.
+      const frame = Math.max(dt, 1 / 240);
+      const glide = input.touchMode ? 0.07 : 0.12;
+      this.lookResidual.set(pitchDelta / frame, yawDelta / frame).multiplyScalar(glide);
+      if (this.lookResidual.lengthSq() > 3.24) this.lookResidual.setLength(1.8);
+      this.lookIdle = 0;
+    } else {
+      this.lookIdle += 1;
+      // Only glide after the pointer has actually stopped, so aiming stays 1:1.
+      if (this.lookIdle >= 2 && this.lookResidual.lengthSq() > 0.0004) {
+        this._rotateLocal(this.lookResidual.y * dt, this.lookResidual.x * dt);
+        this.lookResidual.multiplyScalar(Math.exp(-7 * dt));
+      }
+    }
+    this.orientation.normalize();
+    this._updateBasis();
   }
 
   _move(dt, input) {
-    const f = this.forward.set(
-      -Math.sin(this.yaw) * Math.cos(this.pitch),
-      Math.sin(this.pitch),
-      -Math.cos(this.yaw) * Math.cos(this.pitch)
-    );
-    const r = this.right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
+    const f = this.forward;
+    const r = this.right;
 
     const axes = input.moveAxes();
     const fwd = axes.fwd;
@@ -269,12 +308,15 @@ export class Player {
       );
     } else this.shakeVec.multiplyScalar(0.85);
     this.camera.position.copy(this.pos).add(this.shakeVec);
-    this.camera.rotation.set(this.pitch, this.yaw, this.roll, 'YXZ');
+    this.rollQuat.setFromAxisAngle(AXIS_Z, this.roll);
+    this.camera.quaternion.copy(this.orientation).multiply(this.rollQuat);
   }
 
   syncCamera() {
     this.camera.position.copy(this.pos);
-    this.camera.rotation.set(this.pitch, this.yaw, this.roll, 'YXZ');
+    this.rollQuat.setFromAxisAngle(AXIS_Z, this.roll);
+    this.camera.quaternion.copy(this.orientation).multiply(this.rollQuat);
+    this._updateBasis();
   }
 
   addShake(v) {

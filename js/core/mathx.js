@@ -80,6 +80,21 @@ export function radarLocal(px, py, pz, yaw, tx, ty, tz) {
   };
 }
 
+/**
+ * General 3D radar projection using the player's orthonormal basis.
+ * x = right, y = up, z = forward. Works at any pitch/roll (no yaw-only frame).
+ */
+export function radarLocalBasis(px, py, pz, right, up, forward, tx, ty, tz) {
+  const rx = tx - px;
+  const ry = ty - py;
+  const rz = tz - pz;
+  return {
+    x: rx * right.x + ry * right.y + rz * right.z,
+    y: rx * up.x + ry * up.y + rz * up.z,
+    z: rx * forward.x + ry * forward.y + rz * forward.z,
+  };
+}
+
 /** Wrap an angle to (-PI, PI]. */
 export function wrapAngle(a) {
   const TAU = Math.PI * 2;

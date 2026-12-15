@@ -1,5 +1,5 @@
 // DOM heads-up display: vitals, wave, score, boss bar, toasts, kill feed.
-import { fmt, fmtTime, clamp, radarLocal } from '../core/mathx.js';
+import { fmt, fmtTime, clamp, radarLocalBasis } from '../core/mathx.js';
 import { CONFIG } from '../config.js';
 
 export class HUD {
@@ -244,7 +244,7 @@ export class HUD {
     this.vignette = Math.min(1, this.vignette + 0.35 + amount * 0.012);
     if (sourcePos) {
       const p = this.game.player;
-      const l = radarLocal(p.pos.x, p.pos.y, p.pos.z, p.yaw, sourcePos.x, sourcePos.y, sourcePos.z);
+      const l = radarLocalBasis(p.pos.x, p.pos.y, p.pos.z, p.right, p.up, p.forward, sourcePos.x, sourcePos.y, sourcePos.z);
       const angle = Math.atan2(l.x, l.z);
       this.el.dmgDir.style.transform = `rotate(${angle}rad)`;
       this.el.dmgDir.classList.remove('show');

@@ -1,7 +1,7 @@
 // Holographic 3D radar: real geometry rendered into a scissored viewport.
 import * as THREE from '../../vendor/three.module.js';
 import { CONFIG } from '../config.js';
-import { clamp, radarLocal } from '../core/mathx.js';
+import { clamp, radarLocalBasis } from '../core/mathx.js';
 
 const BLIP_VERT = /* glsl */ `
   uniform float uScale;
@@ -305,9 +305,9 @@ export class Radar {
 
     const push = (worldPos, color, px, a) => {
       if (n >= MAX_BLIPS) return;
-      const l = radarLocal(
+      const l = radarLocalBasis(
         player.pos.x, player.pos.y, player.pos.z,
-        player.yaw,
+        player.right, player.up, player.forward,
         worldPos.x, worldPos.y, worldPos.z
       );
       let nx = l.x / R;
