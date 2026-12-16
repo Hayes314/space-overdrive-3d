@@ -76,6 +76,7 @@ const P = {
   shard: { hull: 0x553a72, accent: 0xd08cff, glass: 0xf0d0ff, metal: 0x261538 },
   sniper: { hull: 0x33505f, accent: 0x35d6ff, glass: 0xbdf4ff, metal: 0x152730 },
   tank: { hull: 0x3d5442, accent: 0x5cff9d, glass: 0xd2ffe4, metal: 0x18281c },
+  player: { hull: 0xb6c8de, accent: 0x5ce8ff, glass: 0xa8f6ff, metal: 0x33465e },
 };
 
 function mirrored(builder, geoFn, color, opts, isGlow = false) {
@@ -177,6 +178,26 @@ function buildSniper() {
   return b.build();
 }
 
+// ---------------------------------------------------------------- player fighter
+function buildPlayer() {
+  const b = new ModelBuilder();
+  const c = P.player;
+  b.add(new THREE.CylinderGeometry(0.85, 1.75, 9.5, 6), c.hull, { rot: [Math.PI / 2, 0, 0] });
+  b.add(new THREE.ConeGeometry(0.85, 2.8, 6), c.accent, { rot: [Math.PI / 2, 0, 0], pos: [0, 0, 6.1], bright: 1.5 });
+  b.add(new THREE.BoxGeometry(0.14, 0.12, 5.4), c.accent, { pos: [0, 0.82, 0.2], bright: 2.1 }, true);
+  b.add(new THREE.SphereGeometry(0.8, 10, 8), c.glass, { pos: [0, 0.62, 1.7], scale: [0.8, 0.55, 1.9] }, true);
+  mirrored(b, () => new THREE.BoxGeometry(5.4, 0.2, 2.2), c.hull, { pos: [2.75, -0.05, -0.9], rot: [0, 0.32, 0.08] });
+  mirrored(b, () => new THREE.BoxGeometry(5.0, 0.06, 0.2), c.accent, { pos: [2.6, 0.08, -0.12], rot: [0, 0.32, 0], bright: 1.9 }, true);
+  mirrored(b, () => new THREE.CylinderGeometry(0.14, 0.16, 4.2, 6), c.metal, { pos: [4.9, -0.05, 0.7], rot: [Math.PI / 2, 0, 0] });
+  mirrored(b, () => new THREE.SphereGeometry(0.18, 6, 5), c.accent, { pos: [4.9, -0.05, 2.9], bright: 2.6 }, true);
+  mirrored(b, () => new THREE.BoxGeometry(0.13, 1.6, 2.2), c.hull, { pos: [1.35, 0.8, -3.6], rot: [0, 0, 0.22] });
+  mirrored(b, () => new THREE.BoxGeometry(0.1, 0.16, 1.7), c.accent, { pos: [1.35, 1.62, -3.6], rot: [0, 0, 0.22], bright: 2 }, true);
+  mirrored(b, () => new THREE.CylinderGeometry(0.55, 0.68, 2.2, 8), c.metal, { pos: [1.05, -0.15, -4.8], rot: [Math.PI / 2, 0, 0] });
+  mirrored(b, () => new THREE.CylinderGeometry(0.4, 0.4, 0.2, 8), c.accent, { pos: [1.05, -0.15, -5.95], rot: [Math.PI / 2, 0, 0], bright: 2.4 }, true);
+  mirrored(b, () => new THREE.BoxGeometry(0.9, 0.7, 2.2), c.metal, { pos: [1.35, 0.15, -1.4] });
+  return b.build();
+}
+
 // ---------------------------------------------------------------- tank
 function buildTank() {
   const b = new ModelBuilder();
@@ -198,6 +219,7 @@ function buildTank() {
 }
 
 const BUILDERS = {
+  player: buildPlayer,
   chaser: buildChaser,
   speeder: buildSpeeder,
   splitter: buildSplitter,

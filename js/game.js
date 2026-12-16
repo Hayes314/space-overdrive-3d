@@ -122,6 +122,24 @@ export class Game {
     this.hud?.toast(on ? 'AUTO FIRE 開啟' : 'AUTO FIRE 關閉', 1.2);
   }
 
+  setThirdPerson(on) {
+    this.settings.thirdPerson = !!on;
+    saveSettings(this.settings);
+    this.player.setThirdPerson(!!on);
+    this._updateCockpitVisibility();
+    this.hud?.setThirdPerson(!!on);
+    this.touch?.setThirdPerson(!!on);
+    const box = document.getElementById('cfg-thirdperson');
+    if (box) box.checked = !!on;
+  }
+
+  toggleView() {
+    const on = !this.player.thirdPerson;
+    this.setThirdPerson(on);
+    this.audio.uiClick();
+    this.hud?.toast(on ? '第三人稱視角' : '第一人稱視角', 1.2);
+  }
+
   start(diffId = 'normal') {
     this.audio.init();
     this.diffId = diffId;
@@ -141,6 +159,7 @@ export class Game {
     this.pickups.clear();
     this.director = new WaveDirector(this.diff);
     this.player.reset();
+    this.player.setThirdPerson(!!this.settings.thirdPerson);
     this.player.xpNeed = xpForLevel(1);
     this.hud.show();
     this.hud.hideBoss();
@@ -149,6 +168,8 @@ export class Game {
     this.screens.hideAll();
     this.state = 'playing';
     this._updateCockpitVisibility();
+    this.hud.setThirdPerson(!!this.player.thirdPerson);
+    this.touch.setThirdPerson(!!this.player.thirdPerson);
     this._setCursorHidden(true);
     this.touch.setEnabled(true);
     this.input.setEnabled(true);
@@ -184,6 +205,8 @@ export class Game {
     this.screens.hideAll();
     this.state = 'playing';
     this._updateCockpitVisibility();
+    this.hud.setThirdPerson(!!this.player.thirdPerson);
+    this.touch.setThirdPerson(!!this.player.thirdPerson);
     this._setCursorHidden(true);
     this.touch.setEnabled(true);
     this.input.setEnabled(true);
@@ -210,6 +233,7 @@ export class Game {
     this.pickups.clear();
     this.hud.hideBoss();
     this.player.cockpit.group.visible = false;
+    this.player.ship.visible = false;
     this.player.alive = false;
     this.menuTime = 0;
   }
@@ -231,6 +255,8 @@ export class Game {
 
   _finishDeath() {
     this.state = 'dead';
+    this.player.ship.visible = false;
+    this.player.cockpit.group.visible = false;
     const best = loadBest();
     const prev = best[this.diff.id] || 0;
     const isBest = this.score > prev;
@@ -349,6 +375,8 @@ export class Game {
         this.pause();
       } else if (e.code === 'KeyT' && (this.state === 'playing' || this.state === 'paused')) {
         this.toggleAutoFire();
+      } else if (e.code === 'KeyV' && (this.state === 'playing' || this.state === 'paused')) {
+        this.toggleView();
       }
     });
     this.canvas.addEventListener('mousedown', () => {
@@ -358,9 +386,10 @@ export class Game {
 
   _updateCockpitVisibility() {
     const phoneish = Math.min(window.innerWidth, window.innerHeight) < 500 || this.camera.aspect > 1.95;
-    const show = this.state !== 'menu' && this.state !== 'dead' &&
-      !(this.isTouch && (this.camera.aspect < 0.95 || phoneish));
-    this.player.cockpit.group.visible = show;
+    const base = this.state !== 'menu' && this.state !== 'dead';
+    const cockpitAllowed = !(this.isTouch && (this.camera.aspect < 0.95 || phoneish));
+    this.player.cockpit.group.visible = base && !this.player.thirdPerson && cockpitAllowed;
+    this.player.ship.visible = base && this.player.thirdPerson;
   }
 
   _onResize() {
@@ -407,6 +436,7 @@ export class Game {
 
   _updateMenu(dt) {
     this.menuTime += dt;
+    this.camera.up.set(0, 1, 0);
     const t = this.menuTime * 0.07;
     this.camera.position.set(Math.sin(t) * 95, 22 + Math.sin(t * 0.63) * 12, Math.cos(t) * 95);
     this.camera.lookAt(0, 0, 0);

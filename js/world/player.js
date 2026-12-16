@@ -5,6 +5,7 @@ import { createStats } from '../systems/upgrades.js';
 import { clamp, damp } from '../core/mathx.js';
 import { Cockpit } from './cockpit.js';
 import { glowSprite } from '../core/assets.js';
+import { shipModel, hullMaterial, glowMaterial, edgeMaterial } from './shipmodels.js';
 
 const tmpA = new THREE.Vector3();
 const tmpB = new THREE.Vector3();
@@ -12,6 +13,13 @@ const tmpC = new THREE.Vector3();
 const AXIS_X = new THREE.Vector3(1, 0, 0);
 const AXIS_Y = new THREE.Vector3(0, 1, 0);
 const AXIS_Z = new THREE.Vector3(0, 0, 1);
+const tmpMuzzle = new THREE.Vector3();
+const SHIP_MUZZLES = [
+  new THREE.Vector3(-2.2, -0.1, 3.6),
+  new THREE.Vector3(2.2, -0.1, 3.6),
+];
+const THIRD_BACK = 30;
+const THIRD_UP = 3.2;
 
 export class Player {
   constructor(game) {
@@ -54,6 +62,20 @@ export class Player {
     this.right = new THREE.Vector3(1, 0, 0);
     this.up = new THREE.Vector3(0, 1, 0);
 
+    this.thirdPerson = !!game.settings?.thirdPerson;
+    this.ship = new THREE.Group();
+    const model = shipModel('player');
+    if (model) {
+      this.ship.add(new THREE.Mesh(model.hull, hullMaterial('player', false)));
+      if (model.glow) this.ship.add(new THREE.Mesh(model.glow, glowMaterial()));
+      if (model.edges) this.ship.add(new THREE.LineSegments(model.edges, edgeMaterial('player', 0x7fefff)));
+    }
+    const shipHalo = glowSprite(0x5ce8ff, 9, 0.22);
+    shipHalo.position.z = -6.4;
+    this.ship.add(shipHalo);
+    this.ship.visible = false;
+    game.scene.add(this.ship);
+
     this.drones = [];
     this.blades = [];
     this.companionGroup = new THREE.Group();
@@ -82,6 +104,7 @@ export class Player {
     this.alive = true;
     this.fireTimer = 0;
     this.invuln = 1.2;
+    this.shakeVec.set(0, 0, 0);
     this.shieldDelay = 0;
     this.shake = 0;
     this._buildCompanions();
@@ -277,8 +300,7 @@ export class Player {
   }
 
   muzzleWorld(index) {
-    const local = Cockpit.MUZZLES[index % 2].clone();
-    return this.camera.localToWorld(local);
+    return tmpMuzzle.copy(SHIP_MUZZLES[index % 2]).applyQuaternion(this.orientation).add(this.pos);
   }
 
   _regen(dt) {
@@ -307,16 +329,35 @@ export class Player {
         (Math.random() - 0.5) * shakeAmt
       );
     } else this.shakeVec.multiplyScalar(0.85);
-    this.camera.position.copy(this.pos).add(this.shakeVec);
-    this.rollQuat.setFromAxisAngle(AXIS_Z, this.roll);
-    this.camera.quaternion.copy(this.orientation).multiply(this.rollQuat);
+    this._applyCamera();
   }
 
   syncCamera() {
-    this.camera.position.copy(this.pos);
-    this.rollQuat.setFromAxisAngle(AXIS_Z, this.roll);
-    this.camera.quaternion.copy(this.orientation).multiply(this.rollQuat);
     this._updateBasis();
+    this._applyCamera();
+  }
+
+  setThirdPerson(on) {
+    this.thirdPerson = !!on;
+    this._applyCamera();
+  }
+
+  _applyCamera() {
+    this.rollQuat.setFromAxisAngle(AXIS_Z, this.roll);
+    // Always keep the player ship in sync (it is hidden in first person).
+    this.ship.position.copy(this.pos);
+    this.ship.quaternion.copy(this.orientation).multiply(this.rollQuat);
+    if (this.thirdPerson) {
+      this.camera.position
+        .copy(this.pos)
+        .addScaledVector(this.forward, -THIRD_BACK)
+        .addScaledVector(this.up, THIRD_UP)
+        .add(this.shakeVec);
+    } else {
+      this.camera.position.copy(this.pos).add(this.shakeVec);
+    }
+    this.camera.quaternion.copy(this.orientation).multiply(this.rollQuat);
+    this.camera.up.set(0, 1, 0);
   }
 
   addShake(v) {

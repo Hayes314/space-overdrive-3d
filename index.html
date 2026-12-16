@@ -103,6 +103,9 @@
       <button id="btn-auto" class="auto-btn" aria-pressed="false" title="自動開火 (T)">
         <i></i><span>AUTO</span><kbd>T</kbd>
       </button>
+      <button id="btn-view" class="auto-btn view-btn" aria-pressed="false" title="切換第一／第三人稱 (V)">
+        <i></i><span>VIEW</span><kbd>V</kbd>
+      </button>
 
       <div id="killfeed" class="killfeed"></div>
       <div id="toasts" class="toasts"></div>
@@ -119,6 +122,7 @@
           <span id="touch-knob" class="stick-knob"></span>
         </div>
         <div class="touch-actions">
+          <button id="touch-view" class="touch-btn view" aria-label="Toggle view" aria-pressed="false"><b>◎</b><span>VIEW</span></button>
           <button id="touch-auto" class="touch-btn auto" aria-label="Auto fire" aria-pressed="false"><b>∞</b><span>AUTO</span></button>
           <button id="touch-boost" class="touch-btn boost" aria-label="Boost"><b>⚡</b><span>BOOST</span></button>
           <button id="touch-fire" class="touch-btn fire" aria-label="Fire"><b>◉</b><span>FIRE</span></button>
@@ -182,7 +186,7 @@
         </aside>
       </div>
       <footer class="menu-foot">
-        <span>WASD 機動</span><span>滑鼠瞄準</span><span>左鍵開火</span><span>T 自動開火</span><span>Shift 超頻推進</span><span>Esc 暫停</span>
+        <span>WASD 機動</span><span>滑鼠瞄準</span><span>左鍵開火</span><span>T 自動開火</span><span>V 切換視角</span><span>Shift 超頻推進</span><span>Esc 暫停</span>
       </footer>
     </section>
 
@@ -247,6 +251,7 @@
             <div><kbd>FIRE</kbd><span>按住開火</span></div>
             <div><kbd>BOOST</kbd><span>按住超頻推進</span></div>
             <div><kbd>AUTO / T</kbd><span>切換自動持續開火</span></div>
+            <div><kbd>V</kbd><span>切換第一／第三人稱</span></div>
           </div>
           <h4>怎麼讀 3D 雷達</h4>
           <ul class="tips">
@@ -303,6 +308,10 @@
           <label class="setting row">
             <span class="setting-label">自動開火<span class="setting-hint">持續開火，不需要按住 FIRE／左鍵（快捷鍵 T）</span></span>
             <input id="cfg-autofire" type="checkbox" />
+          </label>
+          <label class="setting row">
+            <span class="setting-label">第三人稱視角<span class="setting-hint">顯示玩家戰機並把鏡頭移到後方（快捷鍵 V）</span></span>
+            <input id="cfg-thirdperson" type="checkbox" />
           </label>
           <label class="setting">
             <span>畫質（部分效果下次出擊生效）</span>

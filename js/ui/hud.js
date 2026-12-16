@@ -44,6 +44,7 @@ export class HUD {
       paused: $('paused-hint'),
       hint: $('hint-line'),
       autoBtn: $('btn-auto'),
+      viewBtn: $('btn-view'),
     };
     this.cache = {};
     this.vignette = 0;
@@ -57,10 +58,19 @@ export class HUD {
     window.addEventListener('resize', () => (this._radarRectDirty = true));
     if (this.el.radarRange) this.el.radarRange.textContent = `${CONFIG.radarRange}m`;
     this.el.autoBtn?.addEventListener('click', () => this.game.toggleAutoFire());
+    this.el.viewBtn?.addEventListener('click', () => this.game.toggleView());
   }
 
   setAutoFire(on) {
     const btn = this.el.autoBtn;
+    if (btn) {
+      btn.classList.toggle('active', !!on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+
+  setThirdPerson(on) {
+    const btn = this.el.viewBtn;
     if (btn) {
       btn.classList.toggle('active', !!on);
       btn.setAttribute('aria-pressed', on ? 'true' : 'false');

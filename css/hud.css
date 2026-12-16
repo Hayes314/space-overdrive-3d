@@ -1436,3 +1436,50 @@ body.touch .auto-btn {
     height: 62px;
   }
 }
+
+/* -------- view toggle -------- */
+.view-btn {
+  top: 184px;
+}
+
+.auto-btn.view-btn.active {
+  color: #d8fbff;
+  border-color: rgba(92, 232, 255, 0.75);
+  background: rgba(92, 232, 255, 0.12);
+  box-shadow: 0 0 22px rgba(92, 232, 255, 0.22);
+}
+
+.auto-btn.view-btn.active i {
+  background: var(--cyan);
+  box-shadow: 0 0 10px var(--cyan);
+  animation: blip 0.9s infinite;
+}
+
+.touch-btn.view {
+  width: 54px;
+  height: 54px;
+  margin-bottom: 16px;
+  border-color: rgba(92, 232, 255, 0.34);
+  font-size: 7px;
+}
+
+.touch-btn.view b {
+  font-size: 18px;
+}
+
+.touch-btn.view.active {
+  background: rgba(92, 232, 255, 0.24);
+  border-color: rgba(92, 232, 255, 0.85);
+  box-shadow: 0 0 28px rgba(92, 232, 255, 0.4);
+}
+
+@media (min-width: 900px) and (min-height: 560px) {
+  body.touch .touch-btn.view {
+    width: 62px;
+    height: 62px;
+  }
+}
+
+body.touch .touch-actions {
+  gap: 10px;
+}
