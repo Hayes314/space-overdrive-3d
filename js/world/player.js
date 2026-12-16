@@ -14,9 +14,10 @@ const AXIS_X = new THREE.Vector3(1, 0, 0);
 const AXIS_Y = new THREE.Vector3(0, 1, 0);
 const AXIS_Z = new THREE.Vector3(0, 0, 1);
 const tmpMuzzle = new THREE.Vector3();
+const tmpCamOffset = new THREE.Vector3();
 const SHIP_MUZZLES = [
-  new THREE.Vector3(-2.2, -0.1, 3.6),
-  new THREE.Vector3(2.2, -0.1, 3.6),
+  new THREE.Vector3(-2.2, -0.1, -3.6),
+  new THREE.Vector3(2.2, -0.1, -3.6),
 ];
 const THIRD_BACK = 30;
 const THIRD_UP = 3.2;
@@ -64,15 +65,27 @@ export class Player {
 
     this.thirdPerson = !!game.settings?.thirdPerson;
     this.ship = new THREE.Group();
+    // Ship models are authored nose-up (+Z); the player's forward is -Z, so
+    // flip the visual 180° around Y. This keeps nose forward and engines
+    // toward the chase camera (clear front/back in third person).
+    this.shipVisual = new THREE.Group();
+    this.shipVisual.rotation.y = Math.PI;
+    this.ship.add(this.shipVisual);
     const model = shipModel('player');
     if (model) {
-      this.ship.add(new THREE.Mesh(model.hull, hullMaterial('player', false)));
-      if (model.glow) this.ship.add(new THREE.Mesh(model.glow, glowMaterial()));
-      if (model.edges) this.ship.add(new THREE.LineSegments(model.edges, edgeMaterial('player', 0x7fefff)));
+      this.shipVisual.add(new THREE.Mesh(model.hull, hullMaterial('player', false)));
+      if (model.glow) this.shipVisual.add(new THREE.Mesh(model.glow, glowMaterial()));
+      if (model.edges) this.shipVisual.add(new THREE.LineSegments(model.edges, edgeMaterial('player', 0x7fefff)));
     }
     const shipHalo = glowSprite(0x5ce8ff, 9, 0.22);
-    shipHalo.position.z = -6.4;
+    shipHalo.position.z = 6.4;
     this.ship.add(shipHalo);
+    // Two bright engine glows so the rear of the fighter reads clearly.
+    for (const sx of [-1.05, 1.05]) {
+      const engineGlow = glowSprite(0x5ce8ff, 3.4, 0.75);
+      engineGlow.position.set(sx, -0.15, 6.1);
+      this.ship.add(engineGlow);
+    }
     this.ship.visible = false;
     game.scene.add(this.ship);
 
@@ -348,11 +361,13 @@ export class Player {
     this.ship.position.copy(this.pos);
     this.ship.quaternion.copy(this.orientation).multiply(this.rollQuat);
     if (this.thirdPerson) {
-      this.camera.position
-        .copy(this.pos)
-        .addScaledVector(this.forward, -THIRD_BACK)
-        .addScaledVector(this.up, THIRD_UP)
-        .add(this.shakeVec);
+      // Orbit the camera around the ship itself. The offset is transformed by
+      // the ship's full orientation (including bank/roll), so every rotation
+      // axis passes through the aircraft, never through the camera.
+      tmpCamOffset.set(0, THIRD_UP, THIRD_BACK)
+        .applyQuaternion(this.orientation)
+        .applyQuaternion(this.rollQuat);
+      this.camera.position.copy(this.pos).add(tmpCamOffset).add(this.shakeVec);
     } else {
       this.camera.position.copy(this.pos).add(this.shakeVec);
     }
