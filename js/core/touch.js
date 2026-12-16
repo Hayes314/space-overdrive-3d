@@ -17,20 +17,12 @@ export class TouchControls {
     this.fireBtn = document.getElementById('touch-fire');
     this.boostBtn = document.getElementById('touch-boost');
     this.autoBtn = document.getElementById('touch-auto');
-    this.viewBtn = document.getElementById('touch-view');
     this.hint = document.getElementById('touch-hint');
     this.lastTouchAt = 0;
 
     this._bindCanvas();
     this._bindButtons();
     if (this.root) this.root.classList.add('hidden');
-  }
-
-  setThirdPerson(on) {
-    if (this.viewBtn) {
-      this.viewBtn.classList.toggle('active', !!on);
-      this.viewBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    }
   }
 
   setAutoFire(on) {
@@ -183,17 +175,6 @@ export class TouchControls {
     };
     bind(this.fireBtn, 'fire');
     bind(this.boostBtn, 'boost');
-    if (this.viewBtn) {
-      this.viewBtn.addEventListener('pointerdown', (e) => {
-        if (!this.enabled || !this.input.enabled) return;
-        e.preventDefault();
-        e.stopPropagation();
-        this.game.toggleView();
-        this.game.audio.init();
-      });
-      this.viewBtn.addEventListener('touchend', (e) => e.preventDefault(), { passive: false });
-      this.viewBtn.addEventListener('contextmenu', (e) => e.preventDefault());
-    }
     if (this.autoBtn) {
       this.autoBtn.addEventListener('pointerdown', (e) => {
         if (!this.enabled || !this.input.enabled) return;

@@ -128,7 +128,6 @@ export class Game {
     this.player.setThirdPerson(!!on);
     this._updateCockpitVisibility();
     this.hud?.setThirdPerson(!!on);
-    this.touch?.setThirdPerson(!!on);
     const box = document.getElementById('cfg-thirdperson');
     if (box) box.checked = !!on;
   }
@@ -169,7 +168,6 @@ export class Game {
     this.state = 'playing';
     this._updateCockpitVisibility();
     this.hud.setThirdPerson(!!this.player.thirdPerson);
-    this.touch.setThirdPerson(!!this.player.thirdPerson);
     this._setCursorHidden(true);
     this.touch.setEnabled(true);
     this.input.setEnabled(true);
@@ -206,7 +204,6 @@ export class Game {
     this.state = 'playing';
     this._updateCockpitVisibility();
     this.hud.setThirdPerson(!!this.player.thirdPerson);
-    this.touch.setThirdPerson(!!this.player.thirdPerson);
     this._setCursorHidden(true);
     this.touch.setEnabled(true);
     this.input.setEnabled(true);

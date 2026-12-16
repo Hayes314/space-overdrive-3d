@@ -1437,49 +1437,43 @@ body.touch .auto-btn {
   }
 }
 
-/* -------- view toggle -------- */
-.view-btn {
-  top: 184px;
-}
-
-.auto-btn.view-btn.active {
-  color: #d8fbff;
-  border-color: rgba(92, 232, 255, 0.75);
-  background: rgba(92, 232, 255, 0.12);
-  box-shadow: 0 0 22px rgba(92, 232, 255, 0.22);
-}
-
-.auto-btn.view-btn.active i {
-  background: var(--cyan);
-  box-shadow: 0 0 10px var(--cyan);
-  animation: blip 0.9s infinite;
-}
-
-.touch-btn.view {
-  width: 54px;
-  height: 54px;
-  margin-bottom: 16px;
-  border-color: rgba(92, 232, 255, 0.34);
-  font-size: 7px;
-}
-
-.touch-btn.view b {
-  font-size: 18px;
-}
-
-.touch-btn.view.active {
-  background: rgba(92, 232, 255, 0.24);
-  border-color: rgba(92, 232, 255, 0.85);
-  box-shadow: 0 0 28px rgba(92, 232, 255, 0.4);
-}
-
-@media (min-width: 900px) and (min-height: 560px) {
-  body.touch .touch-btn.view {
-    width: 62px;
-    height: 62px;
-  }
-}
-
 body.touch .touch-actions {
   gap: 10px;
+}
+
+
+/* -------- view button next to pause -------- */
+.hud-btn-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.hud-btn-row .pause-btn {
+  margin-top: 0;
+}
+
+.pause-btn.view-btn {
+  width: auto;
+  min-width: 50px;
+  padding: 0 8px;
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.1em;
+}
+
+.pause-btn.view-btn.active {
+  color: #d8fbff;
+  border-color: rgba(92, 232, 255, 0.8);
+  background: rgba(92, 232, 255, 0.16);
+  box-shadow: 0 0 18px rgba(92, 232, 255, 0.35);
+}
+
+body.touch .pause-btn.view-btn {
+  width: 44px;
+  min-width: 44px;
+  padding: 0;
+  font-size: 7px;
 }

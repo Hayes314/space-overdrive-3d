@@ -43,7 +43,10 @@
       <section class="hud-block hud-tr">
         <div class="threat-line" id="threat-wrap"><span class="tag">THREATS</span><b id="threat-num">0</b></div>
         <div class="threat-line"><span class="tag">KILLS</span><b id="kill-num">0</b></div>
-        <button id="btn-pause" class="pause-btn" title="暫停 (Esc)">❚❚</button>
+        <div class="hud-btn-row">
+          <button id="btn-view" class="pause-btn view-btn" title="切換第一／第三人稱 (V)" aria-pressed="false">VIEW</button>
+          <button id="btn-pause" class="pause-btn" title="暫停 (Esc)">❚❚</button>
+        </div>
       </section>
 
       <!-- boss bar -->
@@ -103,9 +106,6 @@
       <button id="btn-auto" class="auto-btn" aria-pressed="false" title="自動開火 (T)">
         <i></i><span>AUTO</span><kbd>T</kbd>
       </button>
-      <button id="btn-view" class="auto-btn view-btn" aria-pressed="false" title="切換第一／第三人稱 (V)">
-        <i></i><span>VIEW</span><kbd>V</kbd>
-      </button>
 
       <div id="killfeed" class="killfeed"></div>
       <div id="toasts" class="toasts"></div>
@@ -122,7 +122,6 @@
           <span id="touch-knob" class="stick-knob"></span>
         </div>
         <div class="touch-actions">
-          <button id="touch-view" class="touch-btn view" aria-label="Toggle view" aria-pressed="false"><b>◎</b><span>VIEW</span></button>
           <button id="touch-auto" class="touch-btn auto" aria-label="Auto fire" aria-pressed="false"><b>∞</b><span>AUTO</span></button>
           <button id="touch-boost" class="touch-btn boost" aria-label="Boost"><b>⚡</b><span>BOOST</span></button>
           <button id="touch-fire" class="touch-btn fire" aria-label="Fire"><b>◉</b><span>FIRE</span></button>
