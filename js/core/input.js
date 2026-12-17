@@ -9,6 +9,7 @@ export class Input {
     this.locked = false;
     this.dragging = false;
     this.mouseDown = false;
+    this.mouseSeen = false;
     this.autoFire = false;
     this.enabled = false;
     this.touchMode = false;
@@ -32,15 +33,21 @@ export class Input {
     };
     this._onKeyUp = (e) => this.keys.delete(e.code);
     this._onMouseMove = (e) => {
-      if (!this.enabled || this.touchMode) return;
+      if (e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents) return;
+      const mx = e.movementX || 0;
+      const my = e.movementY || 0;
+      if (mx || my) this.mouseSeen = true;
+      if (!this.enabled) return;
       if (this.locked || this.dragging) {
-        this.lookX += e.movementX || 0;
-        this.lookY += e.movementY || 0;
+        this.lookX += mx;
+        this.lookY += my;
       }
     };
     this._onDown = (e) => {
       if (this.onFirstInteract) this.onFirstInteract();
-      if (this.touchMode) return;
+      if (e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents) return;
+      // In auto/touch mode a hybrid device's mouse still works once we see it.
+      if (this.touchMode && !this.mouseSeen) return;
       if (e.button === 0) {
         this.pressed.add('Mouse0');
         this.dragging = true;

@@ -16,6 +16,9 @@ export function loadSettings() {
     aimAssist: isTouchDevice(),
     autoFire: false,
     thirdPerson: false,
+    controlMode: 'auto',
+    gyro: false,
+    gyroSensitivity: 1,
   };
   try {
     const raw = localStorage.getItem(STORE_KEY);
@@ -143,6 +146,18 @@ export class Screens {
     this.$('cfg-thirdperson').addEventListener('change', (e) => {
       this.game.setThirdPerson(e.target.checked);
     });
+    this.$('cfg-controlmode').addEventListener('change', (e) => {
+      this.game.setControlMode(e.target.value);
+    });
+    this.$('cfg-gyro').addEventListener('change', (e) => {
+      this.game.setGyro(e.target.checked);
+    });
+    const gyroSens = this.$('cfg-gyro-sens');
+    gyroSens.addEventListener('input', () => {
+      this.game.settings.gyroSensitivity = Number(gyroSens.value);
+      this.$('cfg-gyro-sens-val').textContent = Number(gyroSens.value).toFixed(2);
+      saveSettings(this.game.settings);
+    });
     this.$('cfg-mute').addEventListener('change', (e) => {
       this.game.settings.muted = e.target.checked;
       this.game.audio.setMuted(e.target.checked);
@@ -162,6 +177,10 @@ export class Screens {
     this.$('cfg-assist').checked = !!s.aimAssist;
     this.$('cfg-autofire').checked = !!s.autoFire;
     this.$('cfg-thirdperson').checked = !!s.thirdPerson;
+    this.$('cfg-controlmode').value = s.controlMode || 'auto';
+    this.$('cfg-gyro').checked = !!s.gyro;
+    this.$('cfg-gyro-sens').value = s.gyroSensitivity ?? 1;
+    this.$('cfg-gyro-sens-val').textContent = Number(s.gyroSensitivity ?? 1).toFixed(2);
     const q = this.game.quality;
     this.$('cfg-quality-note').textContent = q === 'low'
       ? '目前：低（粒子與星空已精簡）'

@@ -1,9 +1,9 @@
 {
   "name": "space-overdrive-3d",
-  "version": "1.5.2",
+  "version": "1.6.0",
   "private": true,
   "type": "module",
-  "description": "NEON OVERDRIVE 3D — 3D infinite survivor with 6DOF flight, first/third-person view, detailed enemy ships, 1.5 km arena, 3D radar and touch controls",
+  "description": "NEON OVERDRIVE 3D — 3D infinite survivor with 6DOF flight, gyro aiming, mouse keyboard and touch modes, first/third-person view, detailed enemy ships, 1.5 km arena and 3D radar",
   "scripts": {
     "start": "python3 -m http.server 8080",
     "dev": "python3 -m http.server 8080",

@@ -35,6 +35,7 @@ export class Player {
     this.lookResidual = new THREE.Vector2(); // x = pitch rad/s, y = yaw rad/s
     this.lookIdle = 0;
     this._q = new THREE.Quaternion();
+    this._gyroQ = new THREE.Quaternion();
     this.roll = 0;
     this.alive = true;
 
@@ -210,6 +211,10 @@ export class Player {
         this._rotateLocal(this.lookResidual.y * dt, this.lookResidual.x * dt);
         this.lookResidual.multiplyScalar(Math.exp(-7 * dt));
       }
+    }
+    // Optional gyroscope aiming (relative rotation, stacked on mouse/touch).
+    if (this.game.gyro && this.game.gyro.enabled) {
+      if (this.game.gyro.consume(this._gyroQ)) this.orientation.multiply(this._gyroQ);
     }
     this.orientation.normalize();
     this._updateBasis();

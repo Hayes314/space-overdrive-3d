@@ -18,12 +18,14 @@ import { Screens, loadSettings, saveSettings, loadBest, saveBest } from './ui/sc
 import { clamp } from './core/mathx.js';
 import { isTouchDevice, resolveQuality } from './core/device.js';
 import { TouchControls } from './core/touch.js';
+import { GyroControls } from './core/gyro.js';
 
 export class Game {
   constructor(canvas) {
     this.canvas = canvas;
     this.settings = loadSettings();
-    this.isTouch = isTouchDevice();
+    this.detectedTouch = isTouchDevice();
+    this.isTouch = this._wantTouchMode();
     this.quality = resolveQuality(this.settings.quality);
     this.maxEnemies = this.quality === 'low' ? 95 : this.quality === 'medium' ? 140 : CONFIG.waves.maxEnemies;
     document.body.classList.toggle('touch', this.isTouch);
@@ -76,6 +78,8 @@ export class Game {
     this.radar = new Radar(this);
     this.hud = new HUD(this);
     this.touch = new TouchControls(this);
+    this.gyro = new GyroControls(this);
+    this.gyro.onUnavailable = () => this._gyroUnavailable();
     if (this.isTouch) this.player.cockpit.setCompact(true);
     this.screens = new Screens(this);
 
@@ -120,6 +124,64 @@ export class Game {
     this.setAutoFire(on);
     this.audio.uiClick();
     this.hud?.toast(on ? 'AUTO FIRE 開啟' : 'AUTO FIRE 關閉', 1.2);
+  }
+
+  _wantTouchMode() {
+    const mode = this.settings.controlMode || 'auto';
+    if (mode === 'touch') return true;
+    if (mode === 'mouse') return false;
+    return this.detectedTouch;
+  }
+
+  applyControlMode() {
+    const wantTouch = this._wantTouchMode();
+    const changed = wantTouch !== this.isTouch;
+    this.isTouch = wantTouch;
+    document.body.classList.toggle('touch', wantTouch);
+    this.input.setTouchMode(wantTouch);
+    this.touch.setEnabled(this.state === 'playing' && wantTouch);
+    this._updateCockpitVisibility();
+    if (changed && this.state === 'playing' && !wantTouch) this.input.requestLock();
+  }
+
+  setControlMode(mode) {
+    this.settings.controlMode = mode === 'mouse' || mode === 'touch' ? mode : 'auto';
+    saveSettings(this.settings);
+    this.applyControlMode();
+    this.audio.uiClick();
+    this.hud?.toast(this.settings.controlMode === 'mouse' ? '滑鼠鍵盤模式' : this.settings.controlMode === 'touch' ? '觸控模式' : '自動操作模式', 1.4);
+  }
+
+  async setGyro(on) {
+    const box = document.getElementById('cfg-gyro');
+    if (!on) {
+      this.gyro.disable();
+      this.settings.gyro = false;
+      saveSettings(this.settings);
+      if (box) box.checked = false;
+      this.hud?.toast('陀螺儀已關閉', 1.2);
+      return;
+    }
+    const ok = await this.gyro.enable();
+    if (!ok) {
+      this._gyroUnavailable('無法啟用陀螺儀（需要裝置支援與動作感應權限）');
+      return;
+    }
+    this.settings.gyro = true;
+    saveSettings(this.settings);
+    if (box) box.checked = true;
+    if (this.state !== 'playing') this.gyro.setActive(false);
+    this.audio.uiClick();
+    this.hud?.toast('陀螺儀已開啟', 1.4);
+  }
+
+  _gyroUnavailable(msg = '此裝置沒有陀螺儀') {
+    this.gyro.disable();
+    this.settings.gyro = false;
+    saveSettings(this.settings);
+    const box = document.getElementById('cfg-gyro');
+    if (box) box.checked = false;
+    this.hud?.toast(msg, 2.4);
   }
 
   setThirdPerson(on) {
@@ -169,7 +231,8 @@ export class Game {
     this._updateCockpitVisibility();
     this.hud.setThirdPerson(!!this.player.thirdPerson);
     this._setCursorHidden(true);
-    this.touch.setEnabled(true);
+    this.gyro.setActive(true);
+    this.touch.setEnabled(this.isTouch);
     this.input.setEnabled(true);
     this.input.autoFire = !!this.settings.autoFire;
     this.hud.setAutoFire(this.input.autoFire);
@@ -184,12 +247,20 @@ export class Game {
     }
     this.environment.update(0.016, this.player.pos, 0);
     this.player.syncCamera();
+    if (this.settings.gyro) {
+      if (this.gyro.enabled) this.gyro.setActive(true);
+      else this.gyro.enable().then((ok) => {
+        if (!ok) this._gyroUnavailable('無法啟用陀螺儀（需要裝置支援與動作感應權限）');
+        else if (this.state === 'playing') this.gyro.setActive(true);
+      });
+    }
   }
 
   pause() {
     if (this.state !== 'playing') return;
     this.state = 'paused';
     this._setCursorHidden(false);
+    this.gyro.setActive(false);
     this.touch.setEnabled(false);
     this.input.setEnabled(false);
     this.input.releaseLock();
@@ -205,7 +276,8 @@ export class Game {
     this._updateCockpitVisibility();
     this.hud.setThirdPerson(!!this.player.thirdPerson);
     this._setCursorHidden(true);
-    this.touch.setEnabled(true);
+    this.gyro.setActive(true);
+    this.touch.setEnabled(this.isTouch);
     this.input.setEnabled(true);
     this.input.autoFire = !!this.settings.autoFire;
     this.hud.setAutoFire(this.input.autoFire);
@@ -221,6 +293,7 @@ export class Game {
     this.screens.hideAll();
     this.screens.showMenu();
     this.hud.hide();
+    this.gyro.setActive(false);
     this.touch.setEnabled(false);
     this.input.setEnabled(false);
     this.input.releaseLock();
@@ -240,6 +313,7 @@ export class Game {
     this.state = 'dying';
     this._setCursorHidden(false);
     this.deathTimer = 1.5;
+    this.gyro.setActive(false);
     this.touch.setEnabled(false);
     this.input.setEnabled(false);
     this.input.releaseLock();
@@ -294,6 +368,7 @@ export class Game {
     this.pendingLevels = Math.max(0, this.pendingLevels - 1);
     this.state = 'levelup';
     this._setCursorHidden(false);
+    this.gyro.setActive(false);
     this.touch.setEnabled(false);
     this.input.setEnabled(false);
     this.input.releaseLock();
@@ -314,7 +389,8 @@ export class Game {
       this.state = 'playing';
       this.screens.hideAll();
       this._setCursorHidden(true);
-      this.touch.setEnabled(true);
+      this.gyro.setActive(true);
+      this.touch.setEnabled(this.isTouch);
       this.input.setEnabled(true);
       this.input.requestLock();
     }

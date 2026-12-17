@@ -251,6 +251,8 @@
             <div><kbd>BOOST</kbd><span>按住超頻推進</span></div>
             <div><kbd>AUTO / T</kbd><span>切換自動持續開火</span></div>
             <div><kbd>V</kbd><span>切換第一／第三人稱</span></div>
+            <div><kbd>陀螺儀</kbd><span>設定中開啟（預設關閉，iOS 會詢問動作感應權限）</span></div>
+            <div><kbd>操作模式</kbd><span>自動／滑鼠鍵盤／觸控，電腦滑鼠無法轉向時可手動切換</span></div>
           </div>
           <h4>怎麼讀 3D 雷達</h4>
           <ul class="tips">
@@ -285,6 +287,15 @@
         <header class="modal-head"><h3>設定</h3><button data-close class="modal-x">✕</button></header>
         <div class="modal-body settings-body">
           <label class="setting">
+            <span>操作模式</span>
+            <select id="cfg-controlmode">
+              <option value="auto">自動偵測</option>
+              <option value="mouse">滑鼠鍵盤（電腦）</option>
+              <option value="touch">觸控（手機／平板）</option>
+            </select>
+            <span class="setting-hint">電腦上滑鼠無法轉向時，請改選「滑鼠鍵盤（電腦）」</span>
+          </label>
+          <label class="setting">
             <span>滑鼠靈敏度 <b id="cfg-sensitivity-val">1.00</b></span>
             <input id="cfg-sensitivity" type="range" min="0.3" max="2.5" step="0.05" value="1" />
           </label>
@@ -311,6 +322,14 @@
           <label class="setting row">
             <span class="setting-label">第三人稱視角<span class="setting-hint">顯示玩家戰機並把鏡頭移到後方（快捷鍵 V）</span></span>
             <input id="cfg-thirdperson" type="checkbox" />
+          </label>
+          <label class="setting row">
+            <span class="setting-label">陀螺儀<span class="setting-hint">手機體感瞄準，預設關閉；初次開啟時 iOS 會要求動作感應權限</span></span>
+            <input id="cfg-gyro" type="checkbox" />
+          </label>
+          <label class="setting">
+            <span>陀螺儀靈敏度 <b id="cfg-gyro-sens-val">1.00</b></span>
+            <input id="cfg-gyro-sens" type="range" min="0.2" max="2.5" step="0.05" value="1" />
           </label>
           <label class="setting">
             <span>畫質（部分效果下次出擊生效）</span>
