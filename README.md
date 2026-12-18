@@ -160,6 +160,6 @@ npm test
 - 效能：粒子用單一 `Points` + 自訂 shader，子彈共用幾何體；敵機模型每個類型只建一次並快取，機身＋發光件合併成 2 個 mesh，低畫質再省掉線框。低/中/高畫質控制 DPR、粒子上限與場上敵人上限；觸控裝置預設 `auto`。
 - 觸控：`TouchControls` 用 Pointer Events 實作浮動搖桿、多點觸控轉向與按住按鈕；手機（含橫向）與直向都會隱藏座艙，iPad 橫向保留座艙；直向把 FOV 放寬到 100° 以維持可視範圍。
 - 觸控瞄準：`aimAssist` 會在 15° 錐形內找最近目標，讓子彈輕微偏向（桌機預設關閉）。
-- 陀螺儀：以 DeviceOrientation（alpha/beta/gamma）建立裝置四元數，取前後事件的裝置座標相對旋轉，再轉到相機座標（含螢幕方向）後乘到玩家四元數；所以不會覆蓋滑鼠／觸控。iOS 用 `window.orientation` 取得螢幕角度（Safari 16.4 的 `screen.orientation.angle` 有反向/錯誤問題），其他平台用 `screen.orientation.angle`。預設把 delta 投影成 yaw/pitch（忽略 roll），螢幕方向改變時清掉參考，並提供手動軸向校正。
+- 陀螺儀：以 DeviceOrientation（alpha/beta/gamma）建立裝置四元數，取前後事件的裝置座標相對旋轉，再轉到相機座標（含螢幕方向）後乘到玩家四元數；所以不會覆蓋滑鼠／觸控。iOS 用 `window.orientation` 取得螢幕角度（Safari 16.4 的 `screen.orientation.angle` 有反向/錯誤問題）；iPad 橫向如果回報 0 會自動當成 90°；其他平台用 `screen.orientation.angle`。預設把 delta 投影成 yaw/pitch（忽略 roll），螢幕方向改變時清掉參考，並提供手動軸向校正。
 - 操作模式：`controlMode` = auto / mouse / touch；`Input` 在觸控模式仍接受偵測到的實際滑鼠移動（`sourceCapabilities.firesTouchEvents` 會排除觸控模擬事件）。
 - 視角：`Player.orientation` 是四元數；每幀以相機自身軸向（local Y / local X）旋轉，所以沒有 Euler gimbal lock。雷達投影用 `radarLocalBasis()` 以 right/up/forward 三個基底計算，翻滾或倒飛都不會失真。

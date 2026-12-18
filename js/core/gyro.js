@@ -122,7 +122,13 @@ export class GyroControls {
     const wo = typeof window.orientation === 'number' ? window.orientation : null;
     // On iOS, window.orientation has historically been the reliable value
     // (screen.orientation.angle was wrong/opposite in Safari 16.4+).
-    if (this._isIOS() && wo !== null) return wo;
+    if (this._isIOS() && wo !== null) {
+      // Some iPads (e.g. iPad 10 with a landscape-first layout) report 0 even
+      // while the page is landscape. The DeviceOrientation frame is still
+      // portrait-based, so treat that case as 90° or the yaw/pitch axes swap.
+      if (wo === 0 && window.innerWidth > window.innerHeight) return 90;
+      return wo;
+    }
     if (screen.orientation && typeof screen.orientation.angle === 'number') {
       return screen.orientation.angle;
     }
