@@ -36,6 +36,10 @@ export class Player {
     this.lookIdle = 0;
     this._q = new THREE.Quaternion();
     this._gyroQ = new THREE.Quaternion();
+    this._gyroBase = new THREE.Quaternion();
+    this._gyroKPrev = new THREE.Quaternion();
+    this._gyroInv = new THREE.Quaternion();
+    this._gyroId = -1;
     this.roll = 0;
     this.alive = true;
 
@@ -108,6 +112,9 @@ export class Player {
     this.orientation.identity();
     this.lookResidual.set(0, 0);
     this.lookIdle = 0;
+    this._gyroId = -1;
+    this._gyroBase.identity();
+    this._gyroKPrev.identity();
     this.roll = 0;
     this.hull = this.stats.maxHull;
     this.shield = this.stats.maxShield;
@@ -212,9 +219,28 @@ export class Player {
         this.lookResidual.multiplyScalar(Math.exp(-7 * dt));
       }
     }
-    // Optional gyroscope aiming (relative rotation, stacked on mouse/touch).
-    if (this.game.gyro && this.game.gyro.enabled) {
-      if (this.game.gyro.consume(this._gyroQ)) this.orientation.multiply(this._gyroQ);
+    // Gyro aiming. The gyro supplies an attitude relative to a reference, not
+    // a per-frame angular rate. Absorb any mouse/touch rotation into the base
+    // orientation, then apply the current gyro attitude. This gives attitude
+    // hold: tilting the device to a fixed angle stops there instead of
+    // behaving like a held joystick, and sensor errors cannot accumulate.
+    const gyro = this.game.gyro;
+    if (gyro && gyro.enabled) {
+      if (this._gyroId !== gyro.calibrationId) {
+        this._gyroId = gyro.calibrationId;
+        this._gyroBase.copy(this.orientation);
+        this._gyroKPrev.identity();
+      }
+      if (gyro.calibrated) {
+        this._gyroInv.copy(this._gyroKPrev).invert();
+        this._gyroBase.copy(this.orientation).multiply(this._gyroInv);
+        this._gyroKPrev.copy(gyro.reference);
+        this.orientation.copy(this._gyroBase).multiply(this._gyroKPrev);
+      } else {
+        // Waiting for the first sensor event after (re)enabling/recalibrating.
+        this._gyroBase.copy(this.orientation);
+        this._gyroKPrev.identity();
+      }
     }
     this.orientation.normalize();
     this._updateBasis();

@@ -1,5 +1,9 @@
-// Device gyroscope (DeviceOrientation) aiming. Relative rotations are applied
-// to the player's existing quaternion so touch/mouse look can still be used.
+// Device gyroscope (DeviceOrientation) aiming. The current device attitude is
+// compared with the attitude captured when gyro aiming started, so the result
+// is an absolute (attitude-hold) rotation instead of an integrated rate. This
+// keeps the view steady when the device is held tilted and avoids the drift /
+// gimbal-jump buildup that made it behave like a held joystick near steep
+// angles.
 import * as THREE from '../../vendor/three.module.js';
 
 const DEG = Math.PI / 180;
@@ -12,25 +16,30 @@ export class GyroControls {
     this.game = game;
     this.enabled = false;
     this.listening = false;
-    this.prev = new THREE.Quaternion();
     this.cur = new THREE.Quaternion();
-    this.pending = new THREE.Quaternion();
+    this.prev = new THREE.Quaternion();
+    this.qRef = new THREE.Quaternion();
+    this.Cref = new THREE.Quaternion();
+    this.reference = new THREE.Quaternion();
+    this.target = new THREE.Quaternion();
     this.delta = new THREE.Quaternion();
+    this.eventDelta = new THREE.Quaternion();
     this.camDelta = new THREE.Quaternion();
     this.C = new THREE.Quaternion();
     this.tmpQ = new THREE.Quaternion();
     this.euler = new THREE.Euler();
     this.projEuler = new THREE.Euler();
     this.axis = new THREE.Vector3();
-    this.hasPrev = false;
+    this.calibrated = false;
+    this.calibrationId = 0;
     this.lastEventAt = 0;
     this.onUnavailable = null;
     this._unavailableTimer = null;
     this._onOrientation = (e) => this._handle(e);
     this._onScreenChange = () => {
-      // alpha/beta/gamma conventions change with the screen; drop the reference
-      // so a rotation of the device cannot produce one huge jump.
-      this.clear();
+      // alpha/beta/gamma conventions change with the screen orientation. Start
+      // a fresh reference so the screen rotation cannot create a huge jump.
+      this.recalibrate();
     };
     window.addEventListener('orientationchange', this._onScreenChange);
     if (screen.orientation && screen.orientation.addEventListener) {
@@ -53,8 +62,6 @@ export class GyroControls {
       }
     }
     this.enabled = true;
-    this.hasPrev = false;
-    this.pending.identity();
     this.lastEventAt = 0;
     this.setActive(true);
     return true;
@@ -69,7 +76,9 @@ export class GyroControls {
   /** Start / stop listening without forgetting the enabled setting. */
   setActive(on) {
     this._listen(!!on && this.enabled);
-    this.clear();
+    this.calibrated = false;
+    this.reference.identity();
+    this.calibrationId++;
     if (!on) {
       this.clearUnavailableTimer();
     } else if (this.enabled && this.lastEventAt === 0) {
@@ -84,9 +93,16 @@ export class GyroControls {
     this.listening = on;
   }
 
+  /** Forget the current reference; the next sensor event becomes the new neutral. */
+  recalibrate() {
+    this.calibrated = false;
+    this.reference.identity();
+    this.calibrationId++;
+  }
+
+  // Older callers used clear(); keep it as recalibration by another name.
   clear() {
-    this.pending.identity();
-    this.hasPrev = false;
+    this.recalibrate();
   }
 
   _armUnavailable() {
@@ -150,54 +166,55 @@ export class GyroControls {
     // C maps the device frame to the camera frame (including screen rotation).
     this.C.copy(Q1).multiply(this.tmpQ.setFromAxisAngle(Z_AXIS, -screenAngle));
 
-    if (this.hasPrev) {
-      // Relative rotation in device-local space, then in camera-local space.
-      this.delta.copy(this.prev).invert().multiply(this.cur);
-      this.camDelta.copy(this.C).invert().multiply(this.delta).multiply(this.C);
-      // Keep the shortest-arc hemisphere (delta events are tiny, but resets can flip w).
-      if (this.camDelta.w < 0) {
-        this.camDelta.x *= -1;
-        this.camDelta.y *= -1;
-        this.camDelta.z *= -1;
-        this.camDelta.w *= -1;
-      }
-      // Aiming gyro is yaw + pitch by default. Roll is opt-in because it is the
-      // main source of "my view tilted and never recovered" reports.
-      if (!this.game.settings.gyroRoll) {
-        this.projEuler.setFromQuaternion(this.camDelta, 'YXZ');
-        this.projEuler.z = 0;
-        this.camDelta.setFromEuler(this.projEuler);
-      }
-
-      let angle = 2 * Math.acos(Math.min(1, Math.abs(this.camDelta.w)));
-      const sens = this.game.settings.gyroSensitivity ?? 1;
-      if (angle > 0.0006 && angle < 0.5) {
-        const sinHalf = Math.sin(angle / 2);
-        if (sinHalf > 1e-6) {
-          this.axis
-            .set(this.camDelta.x, this.camDelta.y, this.camDelta.z)
-            .divideScalar(sinHalf);
-          angle *= sens;
-          this.camDelta.setFromAxisAngle(this.axis, angle);
-          this.pending.multiply(this.camDelta);
-          this.pending.normalize();
-        }
-      }
+    if (!this.calibrated) {
+      this.qRef.copy(this.cur);
+      this.Cref.copy(this.C);
+      this.prev.copy(this.cur);
+      this.reference.identity();
+      this.calibrated = true;
+      this.calibrationId++;
+      return;
     }
+
+    // Reject a single event that jumps far (e.g. a Safari alpha flip near
+    // beta = ±90°) instead of integrating it as a huge view rotation.
+    this.eventDelta.copy(this.prev).invert().multiply(this.cur);
+    const eventAngle = 2 * Math.acos(Math.min(1, Math.abs(this.eventDelta.w)));
     this.prev.copy(this.cur);
-    this.hasPrev = true;
-  }
+    if (eventAngle > 0.35) return;
 
-  /** Take the accumulated gyro rotation for this frame. */
-  consume(out) {
-    if (!this.enabled) return false;
-    const angle = 2 * Math.acos(Math.min(1, Math.abs(this.pending.w)));
-    if (angle < 0.0002 || angle > 1.2) {
-      this.pending.identity();
-      return false;
+    // Attitude relative to the reference. No accumulation, so holding the
+    // device at a raised angle no longer keeps pitching the view.
+    this.delta.copy(this.qRef).invert().multiply(this.cur);
+    this.camDelta.copy(this.Cref).invert().multiply(this.delta).multiply(this.Cref);
+    if (this.camDelta.w < 0) {
+      this.camDelta.x *= -1;
+      this.camDelta.y *= -1;
+      this.camDelta.z *= -1;
+      this.camDelta.w *= -1;
     }
-    out.copy(this.pending);
-    this.pending.identity();
-    return true;
+    // Aiming gyro is yaw + pitch by default. Roll is opt-in because it is the
+    // main source of "my view tilted and never recovered" reports.
+    if (!this.game.settings.gyroRoll) {
+      this.projEuler.setFromQuaternion(this.camDelta, 'YXZ');
+      this.projEuler.z = 0;
+      this.camDelta.setFromEuler(this.projEuler);
+    }
+
+    let angle = 2 * Math.acos(Math.min(1, Math.abs(this.camDelta.w)));
+    const sens = this.game.settings.gyroSensitivity ?? 1;
+    if (angle > 1e-5 && angle < Math.PI - 1e-3) {
+      const sinHalf = Math.sin(angle / 2);
+      if (sinHalf > 1e-6) {
+        this.axis
+          .set(this.camDelta.x, this.camDelta.y, this.camDelta.z)
+          .divideScalar(sinHalf);
+        angle *= sens;
+        this.target.setFromAxisAngle(this.axis, angle);
+        // Light filtering: removes sensor jitter without introducing a rate.
+        this.reference.slerp(this.target, 0.7);
+        this.reference.normalize();
+      }
+    }
   }
 }
