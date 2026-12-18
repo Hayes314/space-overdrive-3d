@@ -112,6 +112,24 @@ export class GyroControls {
     }
   }
 
+  _isIOS() {
+    const ua = navigator.userAgent || '';
+    return /iPhone|iPad|iPod/.test(ua) ||
+      (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
+  }
+
+  _screenAngle() {
+    const wo = typeof window.orientation === 'number' ? window.orientation : null;
+    // On iOS, window.orientation has historically been the reliable value
+    // (screen.orientation.angle was wrong/opposite in Safari 16.4+).
+    if (this._isIOS() && wo !== null) return wo;
+    if (screen.orientation && typeof screen.orientation.angle === 'number') {
+      return screen.orientation.angle;
+    }
+    if (wo !== null) return wo;
+    return window.innerWidth > window.innerHeight ? 90 : 0;
+  }
+
   _handle(e) {
     if (!this.enabled || !this.listening) return;
     if (e.alpha === null || e.alpha === undefined || e.beta == null || e.gamma == null) return;
@@ -122,7 +140,7 @@ export class GyroControls {
     this.cur.setFromEuler(this.euler);
 
     const screenAngle =
-      ((screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0) * DEG;
+      (this._screenAngle() + (this.game.settings.gyroAxisOffset || 0)) * DEG;
     // C maps the device frame to the camera frame (including screen rotation).
     this.C.copy(Q1).multiply(this.tmpQ.setFromAxisAngle(Z_AXIS, -screenAngle));
 

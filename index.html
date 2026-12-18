@@ -331,6 +331,16 @@
             <span>陀螺儀靈敏度 <b id="cfg-gyro-sens-val">1.00</b></span>
             <input id="cfg-gyro-sens" type="range" min="0.2" max="2.5" step="0.05" value="1" />
           </label>
+          <label class="setting">
+            <span>陀螺儀軸向校正</span>
+            <select id="cfg-gyro-axis">
+              <option value="0">自動</option>
+              <option value="90">交換上下／左右（+90°）</option>
+              <option value="180">上下、左右都反向（180°）</option>
+              <option value="270">反向交換（270°）</option>
+            </select>
+            <span class="setting-hint">若陀螺儀方向仍不對，選「交換上下／左右」；iPhone 橫向常見。</span>
+          </label>
           <label class="setting row">
             <span class="setting-label">陀螺儀滾轉<span class="setting-hint">允許手機傾斜帶動機身滾轉；預設關閉可避免視角歪斜</span></span>
             <input id="cfg-gyro-roll" type="checkbox" />

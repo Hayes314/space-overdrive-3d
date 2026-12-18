@@ -20,6 +20,7 @@ export function loadSettings() {
     gyro: false,
     gyroSensitivity: 1,
     gyroRoll: false,
+    gyroAxisOffset: 0,
   };
   try {
     const raw = localStorage.getItem(STORE_KEY);
@@ -163,6 +164,11 @@ export class Screens {
       this.game.settings.gyroRoll = e.target.checked;
       saveSettings(this.game.settings);
     });
+    this.$('cfg-gyro-axis').addEventListener('change', (e) => {
+      this.game.settings.gyroAxisOffset = Number(e.target.value);
+      this.game.gyro.clear();
+      saveSettings(this.game.settings);
+    });
     this.$('cfg-reset-view').addEventListener('click', () => {
       this.game.resetView();
     });
@@ -190,6 +196,7 @@ export class Screens {
     this.$('cfg-gyro-sens').value = s.gyroSensitivity ?? 1;
     this.$('cfg-gyro-sens-val').textContent = Number(s.gyroSensitivity ?? 1).toFixed(2);
     this.$('cfg-gyro-roll').checked = !!s.gyroRoll;
+    this.$('cfg-gyro-axis').value = String(s.gyroAxisOffset ?? 0);
     const q = this.game.quality;
     this.$('cfg-quality-note').textContent = q === 'low'
       ? '目前：低（粒子與星空已精簡）'
