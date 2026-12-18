@@ -1465,3 +1465,8 @@ body.touch .rotate-hint {
     display: none;
   }
 }
+
+.setting .btn-ghost {
+  padding: 9px 16px;
+  font-size: 11px;
+}

@@ -20,12 +20,22 @@ export class GyroControls {
     this.C = new THREE.Quaternion();
     this.tmpQ = new THREE.Quaternion();
     this.euler = new THREE.Euler();
+    this.projEuler = new THREE.Euler();
     this.axis = new THREE.Vector3();
     this.hasPrev = false;
     this.lastEventAt = 0;
     this.onUnavailable = null;
     this._unavailableTimer = null;
     this._onOrientation = (e) => this._handle(e);
+    this._onScreenChange = () => {
+      // alpha/beta/gamma conventions change with the screen; drop the reference
+      // so a rotation of the device cannot produce one huge jump.
+      this.clear();
+    };
+    window.addEventListener('orientationchange', this._onScreenChange);
+    if (screen.orientation && screen.orientation.addEventListener) {
+      screen.orientation.addEventListener('change', this._onScreenChange);
+    }
   }
 
   async enable() {
@@ -81,9 +91,12 @@ export class GyroControls {
 
   _armUnavailable() {
     this.clearUnavailableTimer();
+    // Only desktop browsers auto-disable. On phones/tablets sensor events may
+    // legitimately start late (or the device may simply be lying still), so
+    // turning the feature off by itself would look like a glitch.
+    if (this.game.detectedTouch) return;
     this._unavailableTimer = setTimeout(() => {
       this._unavailableTimer = null;
-      // No sensor events at all (e.g. desktop browser): turn the feature off.
       if (this.enabled && this.lastEventAt === 0) {
         this.enabled = false;
         this._listen(false);
@@ -123,6 +136,13 @@ export class GyroControls {
         this.camDelta.y *= -1;
         this.camDelta.z *= -1;
         this.camDelta.w *= -1;
+      }
+      // Aiming gyro is yaw + pitch by default. Roll is opt-in because it is the
+      // main source of "my view tilted and never recovered" reports.
+      if (!this.game.settings.gyroRoll) {
+        this.projEuler.setFromQuaternion(this.camDelta, 'YXZ');
+        this.projEuler.z = 0;
+        this.camDelta.setFromEuler(this.projEuler);
       }
 
       let angle = 2 * Math.acos(Math.min(1, Math.abs(this.camDelta.w)));

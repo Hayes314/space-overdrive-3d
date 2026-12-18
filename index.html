@@ -331,6 +331,14 @@
             <span>陀螺儀靈敏度 <b id="cfg-gyro-sens-val">1.00</b></span>
             <input id="cfg-gyro-sens" type="range" min="0.2" max="2.5" step="0.05" value="1" />
           </label>
+          <label class="setting row">
+            <span class="setting-label">陀螺儀滾轉<span class="setting-hint">允許手機傾斜帶動機身滾轉；預設關閉可避免視角歪斜</span></span>
+            <input id="cfg-gyro-roll" type="checkbox" />
+          </label>
+          <div class="setting row">
+            <span class="setting-label">重置視角<span class="setting-hint">視角歪掉或漂移時，回到機首前方</span></span>
+            <button id="cfg-reset-view" class="btn-ghost" type="button">重置</button>
+          </div>
           <label class="setting">
             <span>畫質（部分效果下次出擊生效）</span>
             <select id="cfg-quality">

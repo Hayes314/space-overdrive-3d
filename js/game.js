@@ -175,6 +175,18 @@ export class Game {
     this.hud?.toast('陀螺儀已開啟', 1.4);
   }
 
+  resetView() {
+    this.player.orientation.identity();
+    this.player.roll = 0;
+    this.player.lookResidual.set(0, 0);
+    this.player.lookIdle = 0;
+    this.player._updateBasis();
+    this.player.syncCamera();
+    this.gyro.clear();
+    this.audio.uiClick();
+    this.hud?.toast('視角已重置', 1.2);
+  }
+
   _gyroUnavailable(msg = '此裝置沒有陀螺儀') {
     this.gyro.disable();
     this.settings.gyro = false;
