@@ -39,6 +39,22 @@
 - 渲染預算：地標生成進佇列，每幀最多處理 N 個；小行星用 instancing，行星用低面數／LOD；背景星空跟著相機走，不參與 world rebase。
 - 視覺背景改用 shader 星空＋永久星雲帶；移除 `_buildBoundary()` 的球殼。
 
+### 2.5 地標碰撞箱（必備）
+
+所有生成的地標都必須有碰撞資料，不能只有視覺模型；碰撞資料和渲染分離，由 seed＋cell 重建。
+
+- **行星**：球體 collider（中心＋半徑）；玩家撞到時沿法線推出、消除向內速度，必要時依速度決定碰撞損傷。
+- **小行星帶**：每顆小行星一個球體／膠囊 collider；大量小行星用 chunk 內的 broadphase 空間網格加速，不做逐三角形 mesh collision。
+- **信標／廢棄站**：AABB 或 OBB；大型站可用多個 composite box（主體、機庫、支架），避免用單一包圍盒造成假碰撞。
+- **玩家飛船**：一個球體或膠囊作 body collider；先積分移動，再做 penetration resolve，讓飛船能沿表面滑動而不是穿模或完全卡死。
+- **敵機**：與玩家的 body 碰撞；追擊型敵人可選擇避開大行星，Boss 需要額外碰撞體（不能只當一個小點）。
+- **子彈**：用線段對 sphere/AABB 做 swept test；擊中地標就火花消失，不能穿過行星打到後面的敵人。敵方子彈也套用同一套。
+- **拾取物／特效**：不需要地標碰撞；拾取物可以忽略，或用簡單球體避免吸進行星內部。
+- **碰撞層**：至少分 player、enemy、playerShot、enemyShot、landmark；用 layer mask 控制誰跟誰碰撞。
+- **效能**：只檢查玩家附近載入中的 chunk；先 broadphase 再 narrowphase；每個 chunk 的 collider 數量與檢測上限寫進 budget。月球／行星表面不需要真實碰撞地形，這是太空遊戲，landmark 以凸形為主。
+- **存檔**：碰撞體由 seed 重建，不序列化；只有可破壞地標／已摧毀狀態需要例外清單。
+- **測試**：球體對球體、球體對 AABB、線段 swept sphere、ground/rebase 後碰撞，以及同 seed 重建碰撞體一致。
+
 ### 3. 敵人與物件串流
 
 - 敵人／Boss 出生直接以玩家為基準，不再 `setLength(arenaRadius - …)`。
@@ -70,8 +86,8 @@
 - 驗證：飛超過原本半徑、雷達與碰撞正常、long-run 記憶體不增加。
 
 ### 第 1 階段：地標串流 MVP
-- 新增 `js/world/chunks.js`，用 deterministic hash 產生行星／小行星／信標。
-- Game 每幀更新 chunk manager；加入 instancing 與 LOD。
+- 新增 `js/world/chunks.js`，用 deterministic hash 產生行星／小行星／信標，**每個地標同時產生碰撞體**。
+- Game 每幀更新 chunk manager；加入 instancing 與 LOD、broadphase 碰撞。
 - 背景星空改成跟相機移動的 shader，移除球殼。
 - 驗證：離開再回來同一 cell 看到相同地標；手機幀率不低於目前。
 
@@ -99,7 +115,8 @@
 ## 風險與決策
 
 - **空曠感**：只拿掉邊界會更無聊；建議至少做小行星帶與行星／信標，MVP 才有探索感。
-- **效能**：行星與小行星要用 instancing／LOD，chunk 數量與材質數要硬上限。
+- **效能**：行星與小行星要用 instancing／LOD，chunk 數量與材質數要硬上限；碰撞查詢有 broadphase 與每幀預算。
+- **碰撞一致性**：行星、小行星、信標都必須有碰撞箱（球體／AABB／OBB）；子彈用 swept 查詢，不能穿過地標。這是上市前阻斷條件，不是加分項。
 - **精度**：沒有 floating origin 就不建議上線；存檔也要記 offset。
 - **可重現性**：同一 seed + cell 必須產生相同地標，否則存檔「附近世界」會變。
 - **存檔大小**：不要存整個世界；只存 seed、offset、cell 與少量已修改狀態。

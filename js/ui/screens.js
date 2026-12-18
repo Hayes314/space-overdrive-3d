@@ -276,6 +276,19 @@ export class Screens {
     this.$('btn-pause-save')?.addEventListener('click', () => this.openSaveModal(true));
     this.$('btn-save-copy')?.addEventListener('click', () => this._copySaveCode());
     this.$('btn-save-import')?.addEventListener('click', () => this._importSaveCode());
+    this.$('btn-save-clear')?.addEventListener('click', () => {
+      const ta = this.$('save-code');
+      if (ta) {
+        ta.value = '';
+        this._generatedSaveCode = '';
+        ta.focus();
+      }
+      this._saveMessage('已清空，請貼上存檔碼後按「匯入存檔」。');
+    });
+    const ta = this.$('save-code');
+    ta?.addEventListener('focus', () => {
+      if (ta.value && ta.value === this._generatedSaveCode) ta.select();
+    });
   }
 
   _saveMessage(text, error = false) {
@@ -297,7 +310,9 @@ export class Screens {
     }
     const ta = this.$('save-code');
     if (ta) {
-      ta.value = encodeSave(data);
+      const code = encodeSave(data);
+      this._generatedSaveCode = code;
+      ta.value = code;
       ta.scrollTop = 0;
     }
     if (!hasRun) {
@@ -339,22 +354,39 @@ export class Screens {
       this._saveMessage('沒有存檔碼可複製', true);
       return;
     }
-    let ok = false;
+    // Try the synchronous legacy copy while the tap/click gesture is still
+    // active, and also try the modern API (called before the first await).
+    // Either path succeeding is enough; this avoids iOS losing the gesture
+    // after a rejected clipboard promise and also survives a browser where
+    // execCommand is a no-op.
+    let legacyOk = false;
+    try {
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, ta.value.length);
+      legacyOk = document.execCommand('copy');
+    } catch {
+      legacyOk = false;
+    }
+    let apiOk = false;
     try {
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(code);
-        ok = true;
+        apiOk = true;
       }
     } catch {
-      ok = false;
+      apiOk = false;
     }
+    let ok = legacyOk || apiOk;
     if (!ok) ok = this._legacyCopy(code);
     if (ok) {
       ta.value = code;
       this._saveMessage('已複製存檔碼');
       this.game.hud?.toast('存檔碼已複製', 1.4);
     } else {
-      this._saveMessage('複製失敗，請選取文字後手動複製', true);
+      ta.focus();
+      ta.select();
+      this._saveMessage('複製失敗，已全選文字；請按拷貝或長按複製', true);
     }
   }
 

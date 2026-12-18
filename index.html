@@ -388,11 +388,13 @@
         <header class="modal-head"><h3>存檔碼</h3><button data-close class="modal-x">✕</button></header>
         <div class="modal-body">
           <p class="save-note">複製下面的一鍵存檔碼保存；把別人的存檔碼貼上後按「匯入存檔」即可還原設定、最高分與戰局。從暫停選單開啟會包含目前戰局；從主選單開啟只包含設定與最高分。</p>
-          <textarea id="save-code" class="save-code" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="存檔碼"></textarea>
+          <textarea id="save-code" class="save-code" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-label="存檔碼"></textarea>
           <div class="save-actions">
             <button id="btn-save-copy" class="btn-primary" type="button">一鍵複製</button>
+            <button id="btn-save-clear" class="btn-ghost" type="button">清空</button>
             <button id="btn-save-import" class="btn-ghost" type="button">匯入存檔</button>
           </div>
+          <p class="save-tip">要匯入時，按「清空」後貼上；或直接點文字框，內容會全選，貼上即可覆蓋。</p>
           <div id="save-msg" class="save-msg"></div>
           <p class="save-foot">存檔碼是 Base64URL 編碼與檢查碼，可被解開查看，不是密碼加密。</p>
         </div>

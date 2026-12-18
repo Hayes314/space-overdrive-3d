@@ -37,9 +37,9 @@ body * {
 /* Keep the save-code textarea usable for copy/paste/import. */
 input,
 textarea {
-  -webkit-user-select: text;
-  user-select: text;
-  -webkit-touch-callout: default;
+  -webkit-user-select: text !important;
+  user-select: text !important;
+  -webkit-touch-callout: default !important;
 }
 
 html,
@@ -1103,6 +1103,13 @@ body.touch .touch-note {
 
 .save-msg.error {
   color: #ff9fbd;
+}
+
+.save-tip {
+  margin: 10px 0 0;
+  font-size: 11px;
+  line-height: 1.7;
+  color: rgba(200, 240, 255, 0.55);
 }
 
 .save-foot {
