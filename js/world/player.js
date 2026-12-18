@@ -40,6 +40,7 @@ export class Player {
     this._gyroKPrev = new THREE.Quaternion();
     this._gyroInv = new THREE.Quaternion();
     this._gyroId = -1;
+    this._gyroEuler = new THREE.Euler();
     this.roll = 0;
     this.alive = true;
 
@@ -188,6 +189,24 @@ export class Player {
     }
   }
 
+  _gyroRate(gyro, dt) {
+    this._gyroEuler.setFromQuaternion(gyro.reference, 'YXZ');
+    const dead = 0.015; // ~0.9° neutral dead zone
+    const max = 1.0; // tilt beyond ~57° does not add more rate
+    const gain = 2.4; // rad/s of camera rotation per rad of tilt
+    const shape = (v) => {
+      const sign = v < 0 ? -1 : 1;
+      return sign * Math.min(max, Math.max(0, Math.abs(v) - dead));
+    };
+    const pitch = shape(this._gyroEuler.x);
+    const yaw = shape(this._gyroEuler.y);
+    const roll = this.game.settings.gyroRoll ? shape(this._gyroEuler.z) : 0;
+    if (pitch === 0 && yaw === 0 && roll === 0) return;
+    const k = gain * dt;
+    this._gyroQ.setFromEuler(this._gyroEuler.set(pitch * k, yaw * k, roll * k, 'YXZ'));
+    this.orientation.multiply(this._gyroQ);
+  }
+
   _updateBasis() {
     this.forward.set(0, 0, -1).applyQuaternion(this.orientation);
     this.right.set(1, 0, 0).applyQuaternion(this.orientation);
@@ -219,25 +238,32 @@ export class Player {
         this.lookResidual.multiplyScalar(Math.exp(-7 * dt));
       }
     }
-    // Gyro aiming. The gyro supplies an attitude relative to a reference, not
-    // a per-frame angular rate. Absorb any mouse/touch rotation into the base
-    // orientation, then apply the current gyro attitude. This gives attitude
-    // hold: tilting the device to a fixed angle stops there instead of
-    // behaving like a held joystick, and sensor errors cannot accumulate.
+    // Gyro aiming.
+    // "rate" (default): the tilt away from the neutral device attitude drives
+    //   a rotation rate, like a flight stick. Hold the device raised and the
+    //   aircraft keeps rotating; return it to neutral to stop.
+    // "hold": the tilt maps to a fixed attitude, like moving a model aircraft.
     const gyro = this.game.gyro;
     if (gyro && gyro.enabled) {
-      if (this._gyroId !== gyro.calibrationId) {
-        this._gyroId = gyro.calibrationId;
-        this._gyroBase.copy(this.orientation);
-        this._gyroKPrev.identity();
-      }
       if (gyro.calibrated) {
-        this._gyroInv.copy(this._gyroKPrev).invert();
-        this._gyroBase.copy(this.orientation).multiply(this._gyroInv);
-        this._gyroKPrev.copy(gyro.reference);
-        this.orientation.copy(this._gyroBase).multiply(this._gyroKPrev);
+        const mode = this.game.settings.gyroMode || 'rate';
+        if (mode === 'rate') {
+          this._gyroRate(gyro, dt);
+        } else {
+          if (this._gyroId !== gyro.calibrationId) {
+            this._gyroId = gyro.calibrationId;
+            this._gyroBase.copy(this.orientation);
+            this._gyroKPrev.identity();
+          }
+          // Absorb mouse/touch rotation, then apply the held gyro attitude.
+          this._gyroInv.copy(this._gyroKPrev).invert();
+          this._gyroBase.copy(this.orientation).multiply(this._gyroInv);
+          this._gyroKPrev.copy(gyro.reference);
+          this.orientation.copy(this._gyroBase).multiply(this._gyroKPrev);
+        }
       } else {
         // Waiting for the first sensor event after (re)enabling/recalibrating.
+        this._gyroId = gyro.calibrationId;
         this._gyroBase.copy(this.orientation);
         this._gyroKPrev.identity();
       }

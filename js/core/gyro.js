@@ -209,7 +209,9 @@ export class GyroControls {
         this.axis
           .set(this.camDelta.x, this.camDelta.y, this.camDelta.z)
           .divideScalar(sinHalf);
-        angle *= sens;
+        // Clamp below a half turn so a high sensitivity + large tilt cannot
+        // wrap around and make the rate suddenly reverse.
+        angle = Math.min(angle * sens, Math.PI - 0.05);
         this.target.setFromAxisAngle(this.axis, angle);
         // Light filtering: removes sensor jitter without introducing a rate.
         this.reference.slerp(this.target, 0.7);

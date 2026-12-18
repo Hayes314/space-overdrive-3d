@@ -324,8 +324,16 @@
             <input id="cfg-thirdperson" type="checkbox" />
           </label>
           <label class="setting row">
-            <span class="setting-label">陀螺儀（仍在測試中）<span class="setting-hint">手機體感瞄準（傾斜角度對應飛機姿態，不會持續累積）；預設關閉，初次開啟時 iOS 會要求動作感應權限</span></span>
+            <span class="setting-label">陀螺儀（仍在測試中）<span class="setting-hint">手機體感瞄準；預設關閉，初次開啟時 iOS 會要求動作感應權限</span></span>
             <input id="cfg-gyro" type="checkbox" />
+          </label>
+          <label class="setting">
+            <span>陀螺儀模式</span>
+            <select id="cfg-gyro-mode">
+              <option value="rate">累加（操控桿，持續旋轉）</option>
+              <option value="hold">姿態保持（傾斜到角度停住）</option>
+            </select>
+            <span class="setting-hint">「累加」：裝置保持上仰，飛機就會持續向上轉；回正即停。</span>
           </label>
           <label class="setting">
             <span>陀螺儀靈敏度 <b id="cfg-gyro-sens-val">1.00</b></span>
