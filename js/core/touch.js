@@ -17,6 +17,7 @@ export class TouchControls {
     this.fireBtn = document.getElementById('touch-fire');
     this.boostBtn = document.getElementById('touch-boost');
     this.autoBtn = document.getElementById('touch-auto');
+    this.forwardBtn = document.getElementById('touch-forward');
     this.hint = document.getElementById('touch-hint');
     this.lastTouchAt = 0;
 
@@ -29,6 +30,13 @@ export class TouchControls {
     if (this.autoBtn) {
       this.autoBtn.classList.toggle('active', !!on);
       this.autoBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+
+  setAutoForward(on) {
+    if (this.forwardBtn) {
+      this.forwardBtn.classList.toggle('active', !!on);
+      this.forwardBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
     }
   }
 
@@ -185,6 +193,17 @@ export class TouchControls {
       });
       this.autoBtn.addEventListener('touchend', (e) => e.preventDefault(), { passive: false });
       this.autoBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
+    if (this.forwardBtn) {
+      this.forwardBtn.addEventListener('pointerdown', (e) => {
+        if (!this.enabled || !this.input.enabled) return;
+        e.preventDefault();
+        e.stopPropagation();
+        this.game.toggleAutoForward();
+        this.game.audio.init();
+      });
+      this.forwardBtn.addEventListener('touchend', (e) => e.preventDefault(), { passive: false });
+      this.forwardBtn.addEventListener('contextmenu', (e) => e.preventDefault());
     }
   }
 }

@@ -106,22 +106,26 @@
       <button id="btn-auto" class="auto-btn" aria-pressed="false" title="自動開火 (T)">
         <i></i><span>AUTO</span><kbd>T</kbd>
       </button>
+      <button id="btn-forward" class="auto-btn forward-btn" aria-pressed="false" title="自動向前 (G)">
+        <i></i><span>FWD</span><kbd>G</kbd>
+      </button>
 
       <div id="killfeed" class="killfeed"></div>
       <div id="toasts" class="toasts"></div>
-      <div id="hint-line" class="hint-line">滑鼠轉向 · WASD 機動 · 左鍵／T 自動開火 · Shift 超頻 · Esc 暫停</div>
+      <div id="hint-line" class="hint-line">滑鼠轉向 · WASD 機動 · 左鍵／T 自動開火 · G 自動向前 · Shift 超頻 · Esc 暫停</div>
 
       <div id="dmg-dir" class="dmg-dir"><span></span></div>
       <div id="vignette" class="vignette"></div>
 
       <!-- touch controls (only on coarse pointers) -->
       <div id="touch-ui" class="touch-ui hidden">
-        <div id="touch-hint" class="touch-hint">左側拖曳移動 · 右側拖曳轉向 · FIRE 開火</div>
+        <div id="touch-hint" class="touch-hint">左側拖曳移動 · 右側拖曳轉向 · FWD 自動向前 · FIRE 開火</div>
         <div id="touch-stick" class="touch-stick">
           <span class="stick-base"></span>
           <span id="touch-knob" class="stick-knob"></span>
         </div>
         <div class="touch-actions">
+          <button id="touch-forward" class="touch-btn forward" aria-label="Auto forward" aria-pressed="false"><b>▲</b><span>FWD</span></button>
           <button id="touch-auto" class="touch-btn auto" aria-label="Auto fire" aria-pressed="false"><b>∞</b><span>AUTO</span></button>
           <button id="touch-boost" class="touch-btn boost" aria-label="Boost"><b>⚡</b><span>BOOST</span></button>
           <button id="touch-fire" class="touch-btn fire" aria-label="Fire"><b>◉</b><span>FIRE</span></button>
@@ -185,7 +189,7 @@
         </aside>
       </div>
       <footer class="menu-foot">
-        <span>WASD 機動</span><span>滑鼠瞄準</span><span>左鍵開火</span><span>T 自動開火</span><span>V 切換視角</span><span>Shift 超頻推進</span><span>Esc 暫停</span>
+        <span>WASD 機動</span><span>滑鼠瞄準</span><span>左鍵開火</span><span>T 自動開火</span><span>G 自動向前</span><span>V 切換視角</span><span>Shift 超頻推進</span><span>Esc 暫停</span>
       </footer>
     </section>
 
@@ -250,6 +254,7 @@
             <div><kbd>FIRE</kbd><span>按住開火</span></div>
             <div><kbd>BOOST</kbd><span>按住超頻推進</span></div>
             <div><kbd>AUTO / T</kbd><span>切換自動持續開火</span></div>
+            <div><kbd>FWD / G</kbd><span>切換自動持續向前</span></div>
             <div><kbd>V</kbd><span>切換第一／第三人稱</span></div>
             <div><kbd>陀螺儀</kbd><span>設定中開啟（預設關閉，iOS 會詢問動作感應權限）</span></div>
             <div><kbd>操作模式</kbd><span>自動／滑鼠鍵盤／觸控，電腦滑鼠無法轉向時可手動切換</span></div>
@@ -318,6 +323,10 @@
           <label class="setting row">
             <span class="setting-label">自動開火<span class="setting-hint">持續開火，不需要按住 FIRE／左鍵（快捷鍵 T）</span></span>
             <input id="cfg-autofire" type="checkbox" />
+          </label>
+          <label class="setting row">
+            <span class="setting-label">自動向前<span class="setting-hint">持續向前推進，不需要按住 W／搖桿（快捷鍵 G）</span></span>
+            <input id="cfg-autoforward" type="checkbox" />
           </label>
           <label class="setting row">
             <span class="setting-label">第三人稱視角<span class="setting-hint">顯示玩家戰機並把鏡頭移到後方（快捷鍵 V）</span></span>

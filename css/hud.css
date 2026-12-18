@@ -1404,6 +1404,23 @@ body.touch .lock-bracket {
   animation: blip 0.9s infinite;
 }
 
+.auto-btn.forward-btn {
+  top: 180px;
+}
+
+.auto-btn.forward-btn.active {
+  color: #d7fff2;
+  border-color: rgba(92, 255, 190, 0.7);
+  background: rgba(92, 255, 190, 0.1);
+  box-shadow: 0 0 22px rgba(92, 255, 190, 0.18);
+}
+
+.auto-btn.forward-btn.active i {
+  background: #7dffd0;
+  box-shadow: 0 0 10px #7dffd0;
+  animation: blip 0.9s infinite;
+}
+
 body.touch .auto-btn {
   display: none;
 }
@@ -1430,8 +1447,32 @@ body.touch .auto-btn {
   color: #fff;
 }
 
+.touch-btn.forward {
+  width: 54px;
+  height: 54px;
+  margin-bottom: 16px;
+  border-color: rgba(92, 255, 190, 0.32);
+  color: rgba(210, 255, 245, 0.9);
+  font-size: 7px;
+}
+
+.touch-btn.forward b {
+  font-size: 18px;
+}
+
+.touch-btn.forward.active {
+  background: rgba(92, 255, 190, 0.22);
+  border-color: rgba(92, 255, 190, 0.85);
+  box-shadow: 0 0 28px rgba(92, 255, 190, 0.4);
+}
+
+.touch-btn.forward.active b {
+  color: #fff;
+}
+
 @media (min-width: 900px) and (min-height: 560px) {
-  body.touch .touch-btn.auto {
+  body.touch .touch-btn.auto,
+  body.touch .touch-btn.forward {
     width: 62px;
     height: 62px;
   }

@@ -11,6 +11,7 @@ export class Input {
     this.mouseDown = false;
     this.mouseSeen = false;
     this.autoFire = false;
+    this.autoForward = false;
     this.enabled = false;
     this.touchMode = false;
     // Written by TouchControls; joystick axes are -1..1, +y = forward.
@@ -124,6 +125,9 @@ export class Input {
       fwd += this.touch.moveY;
       side += this.touch.moveX;
     }
+    // Auto-forward keeps the throttle open. Pulling back (keyboard or stick)
+    // still overrides it, so the player can brake or reverse when needed.
+    if (this.autoForward && fwd >= 0) fwd = 1;
     return {
       fwd: fwd < -1 ? -1 : fwd > 1 ? 1 : fwd,
       side: side < -1 ? -1 : side > 1 ? 1 : side,

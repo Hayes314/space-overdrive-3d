@@ -126,6 +126,23 @@ export class Game {
     this.hud?.toast(on ? 'AUTO FIRE 開啟' : 'AUTO FIRE 關閉', 1.2);
   }
 
+  setAutoForward(on) {
+    this.settings.autoForward = !!on;
+    this.input.autoForward = !!on;
+    saveSettings(this.settings);
+    this.hud?.setAutoForward(!!on);
+    this.touch?.setAutoForward(!!on);
+    const box = document.getElementById('cfg-autoforward');
+    if (box) box.checked = !!on;
+  }
+
+  toggleAutoForward() {
+    const on = !this.input.autoForward;
+    this.setAutoForward(on);
+    this.audio.uiClick();
+    this.hud?.toast(on ? 'AUTO FORWARD 開啟' : 'AUTO FORWARD 關閉', 1.2);
+  }
+
   _wantTouchMode() {
     const mode = this.settings.controlMode || 'auto';
     if (mode === 'touch') return true;
@@ -249,13 +266,16 @@ export class Game {
     this.input.autoFire = !!this.settings.autoFire;
     this.hud.setAutoFire(this.input.autoFire);
     this.touch.setAutoFire(this.input.autoFire);
+    this.input.autoForward = !!this.settings.autoForward;
+    this.hud.setAutoForward(this.input.autoForward);
+    this.touch.setAutoForward(this.input.autoForward);
     this.input.requestLock();
     this.hud.el.hint.textContent = this.isTouch
-      ? '左側拖曳移動 · 右側拖曳轉向 · FIRE 開火'
-      : '滑鼠轉向 · WASD 機動 · 左鍵開火 · Shift 超頻 · Esc 暫停';
+      ? '左側拖曳移動 · 右側拖曳轉向 · FWD 自動向前 · FIRE 開火'
+      : '滑鼠轉向 · WASD 機動 · 左鍵／T 自動開火 · G 自動向前 · Shift 超頻 · Esc 暫停';
     this.hud.toast('WAVE 01 · 出擊', 2.4);
     if (!this.isTouch) {
-      this.hud.toast('滑鼠轉向 · WASD 機動 · 左鍵開火', 4.2);
+      this.hud.toast('滑鼠轉向 · WASD 機動 · 左鍵開火 · T 自動開火 · G 自動向前', 4.2);
     }
     this.environment.update(0.016, this.player.pos, 0);
     this.player.syncCamera();
@@ -294,6 +314,9 @@ export class Game {
     this.input.autoFire = !!this.settings.autoFire;
     this.hud.setAutoFire(this.input.autoFire);
     this.touch.setAutoFire(this.input.autoFire);
+    this.input.autoForward = !!this.settings.autoForward;
+    this.hud.setAutoForward(this.input.autoForward);
+    this.touch.setAutoForward(this.input.autoForward);
     this.input.requestLock();
     this.hud.el.hint.classList.remove('hidden');
   }
@@ -460,6 +483,8 @@ export class Game {
         this.pause();
       } else if (e.code === 'KeyT' && (this.state === 'playing' || this.state === 'paused')) {
         this.toggleAutoFire();
+      } else if (e.code === 'KeyG' && (this.state === 'playing' || this.state === 'paused')) {
+        this.toggleAutoForward();
       } else if (e.code === 'KeyV' && (this.state === 'playing' || this.state === 'paused')) {
         this.toggleView();
       }

@@ -15,6 +15,7 @@ export function loadSettings() {
     muted: false,
     aimAssist: isTouchDevice(),
     autoFire: false,
+    autoForward: false,
     thirdPerson: false,
     controlMode: 'auto',
     gyro: false,
@@ -146,6 +147,9 @@ export class Screens {
     this.$('cfg-autofire').addEventListener('change', (e) => {
       this.game.setAutoFire(e.target.checked);
     });
+    this.$('cfg-autoforward').addEventListener('change', (e) => {
+      this.game.setAutoForward(e.target.checked);
+    });
     this.$('cfg-thirdperson').addEventListener('change', (e) => {
       this.game.setThirdPerson(e.target.checked);
     });
@@ -196,6 +200,7 @@ export class Screens {
     this.$('cfg-mute').checked = !!s.muted;
     this.$('cfg-assist').checked = !!s.aimAssist;
     this.$('cfg-autofire').checked = !!s.autoFire;
+    this.$('cfg-autoforward').checked = !!s.autoForward;
     this.$('cfg-thirdperson').checked = !!s.thirdPerson;
     this.$('cfg-controlmode').value = s.controlMode || 'auto';
     this.$('cfg-gyro').checked = !!s.gyro;
