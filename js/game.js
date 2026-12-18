@@ -230,7 +230,7 @@ export class Game {
     this.hud?.toast(on ? '第三人稱視角' : '第一人稱視角', 1.2);
   }
 
-  start(diffId = 'normal') {
+  start(diffId = 'normal', run = null) {
     this.audio.init();
     this.diffId = diffId;
     this.diff = DIFFICULTIES[diffId] || DIFFICULTIES.normal;
@@ -249,8 +249,10 @@ export class Game {
     this.pickups.clear();
     this.director = new WaveDirector(this.diff);
     this.player.reset();
+    const snapshot = run && typeof run === 'object' ? run : null;
+    if (snapshot) this._applyRunSnapshot(snapshot);
     this.player.setThirdPerson(!!this.settings.thirdPerson);
-    this.player.xpNeed = xpForLevel(1);
+    if (!snapshot) this.player.xpNeed = xpForLevel(1);
     this.hud.show();
     this.hud.hideBoss();
     this.hud.warningTimer = 0;
@@ -260,7 +262,14 @@ export class Game {
     this._updateCockpitVisibility();
     this.hud.setThirdPerson(!!this.player.thirdPerson);
     this._setCursorHidden(true);
-    this.gyro.setActive(true);
+    if (this.settings.gyro && !this.gyro.enabled) {
+      this.gyro.enable().then((ok) => {
+        if (!ok) this._gyroUnavailable('無法啟用陀螺儀（需要裝置支援與動作感應權限）');
+        else if (this.state === 'playing') this.gyro.setActive(true);
+      });
+    } else {
+      this.gyro.setActive(true);
+    }
     this.touch.setEnabled(this.isTouch);
     this.input.setEnabled(true);
     this.input.autoFire = !!this.settings.autoFire;
@@ -273,7 +282,10 @@ export class Game {
     this.hud.el.hint.textContent = this.isTouch
       ? '左側拖曳移動 · 右側拖曳轉向 · FWD 自動向前 · FIRE 開火'
       : '滑鼠轉向 · WASD 機動 · 左鍵／T 自動開火 · G 自動向前 · Shift 超頻 · Esc 暫停';
-    this.hud.toast('WAVE 01 · 出擊', 2.4);
+    this.hud.toast(
+      snapshot ? `存檔已載入 · WAVE ${String(this.director.wave).padStart(2, '0')}` : 'WAVE 01 · 出擊',
+      2.4
+    );
     if (!this.isTouch) {
       this.hud.toast('滑鼠轉向 · WASD 機動 · 左鍵開火 · T 自動開火 · G 自動向前', 4.2);
     }
@@ -286,6 +298,68 @@ export class Game {
         else if (this.state === 'playing') this.gyro.setActive(true);
       });
     }
+  }
+
+  // -------------------------------------------------------------- save/load
+  snapshotRun() {
+    if (!this.player || !this.director) return null;
+    return {
+      diff: this.diffId,
+      score: this.score,
+      kills: this.kills,
+      elapsed: this.elapsed,
+      combo: this.combo,
+      comboTime: this.comboTime,
+      spawnQueue: this.spawnQueue,
+      wave: this.director.wave,
+      waveTime: this.director.waveTime,
+      spawnTimer: this.director.spawnTimer,
+      totalSpawned: this.director.totalSpawned,
+      player: this.player.snapshotRun(),
+    };
+  }
+
+  _applyRunSnapshot(run) {
+    const num = (v, fallback) => (Number.isFinite(Number(v)) ? Number(v) : fallback);
+    this.score = Math.max(0, num(run.score, 0));
+    this.kills = Math.max(0, Math.floor(num(run.kills, 0)));
+    this.elapsed = Math.max(0, num(run.elapsed, 0));
+    this.combo = Math.max(1, num(run.combo, 1));
+    this.comboTime = Math.max(0, num(run.comboTime, 0));
+    this.spawnQueue = Math.max(0, Math.floor(num(run.spawnQueue, 0)));
+    this.pendingLevels = 0;
+    this.director.wave = Math.max(1, Math.floor(num(run.wave, 1)));
+    this.director.waveTime = Math.max(0, Math.min(this.director.waveDuration, num(run.waveTime, 0)));
+    this.director.spawnTimer = Math.max(0.2, num(run.spawnTimer, 1.4));
+    this.director.totalSpawned = Math.max(0, Math.floor(num(run.totalSpawned, 0)));
+    // Enemies/projectiles are intentionally not serialized; recreate the boss
+    // for a boss wave when it resumes.
+    this.director.bossSpawned = false;
+    this.player.restoreRun(run.player);
+  }
+
+  startFromSave(run) {
+    if (!run || typeof run !== 'object') return false;
+    const diffId = DIFFICULTIES[run.diff] ? run.diff : 'normal';
+    this.start(diffId, run);
+    return true;
+  }
+
+  applyImportedSettings() {
+    const s = this.settings;
+    this.audio.setVolume(s.volume);
+    this.audio.setMuted(s.muted);
+    this.applyQuality();
+    this.setAutoFire(!!s.autoFire);
+    this.setAutoForward(!!s.autoForward);
+    this.setControlMode(s.controlMode);
+    this.setThirdPerson(!!s.thirdPerson);
+    if (!s.gyro) {
+      if (this.gyro.enabled) this.gyro.disable();
+    } else if (this.gyro.enabled) {
+      this.gyro.setActive(this.state === 'playing');
+    }
+    this.gyro.clear();
   }
 
   pause() {
@@ -308,7 +382,14 @@ export class Game {
     this._updateCockpitVisibility();
     this.hud.setThirdPerson(!!this.player.thirdPerson);
     this._setCursorHidden(true);
-    this.gyro.setActive(true);
+    if (this.settings.gyro && !this.gyro.enabled) {
+      this.gyro.enable().then((ok) => {
+        if (!ok) this._gyroUnavailable('無法啟用陀螺儀（需要裝置支援與動作感應權限）');
+        else if (this.state === 'playing') this.gyro.setActive(true);
+      });
+    } else {
+      this.gyro.setActive(true);
+    }
     this.touch.setEnabled(this.isTouch);
     this.input.setEnabled(true);
     this.input.autoFire = !!this.settings.autoFire;
@@ -476,6 +557,16 @@ export class Game {
       if (document.hidden && this.state === 'playing') this.pause();
     });
     window.addEventListener('keydown', (e) => {
+      const modal = document.querySelector('.modal:not(.hidden)');
+      if (modal) {
+        if (e.code === 'Escape') {
+          e.preventDefault();
+          this.screens?.closeModals();
+        }
+        return;
+      }
+      const tag = e.target && e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.code === 'Escape') {
         if (this.state === 'paused') this.resume();
         else if (this.state === 'playing') this.pause();

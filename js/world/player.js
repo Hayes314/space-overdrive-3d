@@ -1,7 +1,8 @@
 // First-person player ship: 6DOF-ish flight, weapons, shields, companions.
 import * as THREE from '../../vendor/three.module.js';
 import { CONFIG } from '../config.js';
-import { createStats } from '../systems/upgrades.js';
+import { createStats, UPGRADES, applyUpgrade } from '../systems/upgrades.js';
+import { xpForLevel } from '../systems/progression.js';
 import { clamp, damp } from '../core/mathx.js';
 import { Cockpit } from './cockpit.js';
 import { glowSprite } from '../core/assets.js';
@@ -134,6 +135,70 @@ export class Player {
   }
 
   // ---------------------------------------------------------------- stats
+  snapshotRun() {
+    const q = this.orientation;
+    return {
+      level: this.level,
+      xp: this.xp,
+      xpNeed: this.xpNeed,
+      owned: { ...this.owned },
+      hull: this.hull,
+      shield: this.shield,
+      boost: this.boost,
+      pos: [this.pos.x, this.pos.y, this.pos.z],
+      vel: [this.vel.x, this.vel.y, this.vel.z],
+      orientation: [q.x, q.y, q.z, q.w],
+      roll: this.roll,
+    };
+  }
+
+  restoreRun(data) {
+    const safe = data && typeof data === 'object' ? data : {};
+    const num = (v, fallback) => (Number.isFinite(Number(v)) ? Number(v) : fallback);
+    this.stats = createStats(this.base);
+    this.owned = {};
+    const owned = safe.owned && typeof safe.owned === 'object' ? safe.owned : {};
+    for (const def of UPGRADES) {
+      const lv = Math.max(0, Math.min(def.max, Math.floor(num(owned[def.id], 0))));
+      for (let i = 0; i < lv; i++) applyUpgrade(this.stats, def.id, i);
+      if (lv > 0) this.owned[def.id] = lv;
+    }
+    this.level = Math.max(1, Math.min(999, Math.floor(num(safe.level, 1))));
+    this.xp = Math.max(0, num(safe.xp, 0));
+    this.xpNeed = xpForLevel(this.level);
+    this.hull = clamp(num(safe.hull, this.stats.maxHull), 0, this.stats.maxHull);
+    this.shield = clamp(num(safe.shield, this.stats.maxShield), 0, this.stats.maxShield);
+    this.boost = clamp(num(safe.boost, this.base.boostMax), 0, this.base.boostMax);
+    this.roll = num(safe.roll, 0);
+    if (Array.isArray(safe.pos) && safe.pos.length >= 3 && safe.pos.slice(0, 3).every(Number.isFinite)) {
+      this.pos.fromArray(safe.pos, 0);
+    } else {
+      this.pos.set(0, 0, 0);
+    }
+    if (Array.isArray(safe.vel) && safe.vel.length >= 3 && safe.vel.slice(0, 3).every(Number.isFinite)) {
+      this.vel.fromArray(safe.vel, 0);
+    } else {
+      this.vel.set(0, 0, 0);
+    }
+    if (
+      Array.isArray(safe.orientation) &&
+      safe.orientation.length >= 4 &&
+      safe.orientation.slice(0, 4).every(Number.isFinite)
+    ) {
+      this.orientation.fromArray(safe.orientation, 0);
+      if (this.orientation.lengthSq() < 1e-8) this.orientation.identity();
+      else this.orientation.normalize();
+    } else {
+      this.orientation.identity();
+    }
+    this.invuln = 1.5;
+    this.alive = true;
+    this.fireTimer = 0;
+    this._buildCompanions();
+    this._updateBasis();
+    this.syncCamera();
+  }
+
   applyUpgrade(def) {
     const prevMaxHull = this.stats.maxHull;
     const prevMaxShield = this.stats.maxShield;

@@ -2,6 +2,7 @@
 import { DIFFICULTIES, ENEMY_TYPES } from '../config.js';
 import { fmt, fmtTime } from '../core/mathx.js';
 import { isTouchDevice } from '../core/device.js';
+import { encodeSave, decodeSave } from '../systems/savecode.js';
 
 const STORE_KEY = 'overdrive3d.settings.v1';
 const BEST_KEY = 'overdrive3d.best.v1';
@@ -72,6 +73,7 @@ export class Screens {
     this._bindModals();
     this._bindPause();
     this._bindGameOver();
+    this._bindSave();
     this._renderCodex();
     this._renderBest();
     this._syncSettingsInputs();
@@ -266,6 +268,176 @@ export class Screens {
         <p>${d.desc}</p>
         <div class="codex-stats">${stats}</div>`;
       grid.appendChild(card);
+    }
+  }
+
+  _bindSave() {
+    this.$('btn-save')?.addEventListener('click', () => this.openSaveModal(false));
+    this.$('btn-pause-save')?.addEventListener('click', () => this.openSaveModal(true));
+    this.$('btn-save-copy')?.addEventListener('click', () => this._copySaveCode());
+    this.$('btn-save-import')?.addEventListener('click', () => this._importSaveCode());
+  }
+
+  _saveMessage(text, error = false) {
+    const el = this.$('save-msg');
+    if (!el) return;
+    el.textContent = text;
+    el.classList.toggle('error', !!error);
+  }
+
+  openSaveModal(includeRun = false) {
+    const data = { settings: this.game.settings, best: loadBest() };
+    let hasRun = false;
+    if (includeRun && this.game.state === 'paused') {
+      const run = this.game.snapshotRun();
+      if (run) {
+        data.run = run;
+        hasRun = true;
+      }
+    }
+    const ta = this.$('save-code');
+    if (ta) {
+      ta.value = encodeSave(data);
+      ta.scrollTop = 0;
+    }
+    if (!hasRun) {
+      this._saveMessage(
+        includeRun
+          ? '目前沒有進行中的戰局，只匯出設定與最高分。'
+          : '目前只包含設定與最高分；要保存戰局，請在暫停選單開啟存檔碼。'
+      );
+    } else {
+      this._saveMessage(`已包含目前戰局（WAVE ${String(this.game.director.wave).padStart(2, '0')}）。`);
+    }
+    this.openModal('modal-save');
+  }
+
+  _legacyCopy(text) {
+    const el = document.createElement('textarea');
+    el.value = text;
+    el.setAttribute('readonly', '');
+    el.style.cssText =
+      'position:fixed;left:-9999px;top:0;opacity:0;user-select:text;-webkit-user-select:text;';
+    document.body.appendChild(el);
+    el.select();
+    el.setSelectionRange(0, text.length);
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch {
+      ok = false;
+    }
+    el.remove();
+    return ok;
+  }
+
+  async _copySaveCode() {
+    const ta = this.$('save-code');
+    if (!ta) return;
+    const code = ta.value.trim();
+    if (!code) {
+      this._saveMessage('沒有存檔碼可複製', true);
+      return;
+    }
+    let ok = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(code);
+        ok = true;
+      }
+    } catch {
+      ok = false;
+    }
+    if (!ok) ok = this._legacyCopy(code);
+    if (ok) {
+      ta.value = code;
+      this._saveMessage('已複製存檔碼');
+      this.game.hud?.toast('存檔碼已複製', 1.4);
+    } else {
+      this._saveMessage('複製失敗，請選取文字後手動複製', true);
+    }
+  }
+
+  _sanitizeSettings(raw) {
+    const defaults = loadSettings();
+    const out = {};
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+    for (const [key, def] of Object.entries(defaults)) {
+      if (!Object.prototype.hasOwnProperty.call(raw, key)) continue;
+      const value = raw[key];
+      if (typeof def === 'boolean') {
+        if (typeof value === 'boolean') out[key] = value;
+      } else if (typeof def === 'number') {
+        const n = Number(value);
+        if (Number.isFinite(n)) out[key] = n;
+      } else if (typeof def === 'string') {
+        if (typeof value === 'string') out[key] = value;
+      }
+    }
+    if ('sensitivity' in out) out.sensitivity = Math.min(2.5, Math.max(0.3, out.sensitivity));
+    if ('volume' in out) out.volume = Math.min(1, Math.max(0, out.volume));
+    if ('gyroSensitivity' in out) {
+      out.gyroSensitivity = Math.min(2.5, Math.max(0.2, out.gyroSensitivity));
+    }
+    if ('quality' in out && !['auto', 'low', 'medium', 'high'].includes(out.quality)) {
+      out.quality = defaults.quality;
+    }
+    if ('controlMode' in out && !['auto', 'mouse', 'touch'].includes(out.controlMode)) {
+      out.controlMode = defaults.controlMode;
+    }
+    if ('gyroMode' in out && !['rate', 'hold'].includes(out.gyroMode)) {
+      out.gyroMode = defaults.gyroMode;
+    }
+    if ('gyroAxisOffset' in out) {
+      const axis = Number(out.gyroAxisOffset);
+      out.gyroAxisOffset = [0, 90, 180, 270].includes(axis) ? axis : 0;
+    }
+    return out;
+  }
+
+  _sanitizeBest(raw) {
+    const out = { ...loadBest() };
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+    for (const id of Object.keys(DIFFICULTIES)) {
+      const n = Number(raw[id]);
+      if (Number.isFinite(n) && n >= 0) out[id] = Math.max(out[id] || 0, Math.floor(n));
+    }
+    return out;
+  }
+
+  _importSaveCode() {
+    const ta = this.$('save-code');
+    let data;
+    try {
+      data = decodeSave(ta?.value || '');
+    } catch (err) {
+      this._saveMessage(`匯入失敗：${err.message}`, true);
+      return;
+    }
+    const settings = this._sanitizeSettings(data.settings);
+    this.game.settings = { ...this.game.settings, ...settings };
+    saveSettings(this.game.settings);
+    this._syncSettingsInputs();
+    this.game.applyImportedSettings();
+    const best = this._sanitizeBest(data.best);
+    saveBest(best);
+    this.menuBest = loadBest();
+    this._renderBest();
+    const run =
+      data.run && typeof data.run === 'object' && data.run.player && typeof data.run.player === 'object'
+        ? data.run
+        : null;
+    if (run) {
+      this.closeModals();
+      if (this.game.startFromSave(run)) {
+        this.game.hud?.toast('存檔已匯入 · 繼續戰鬥', 1.8);
+      } else {
+        this.openModal('modal-save');
+        this._saveMessage('戰局資料無效', true);
+      }
+    } else {
+      this._saveMessage('已匯入設定與最高分（此存檔沒有戰局進度）。');
+      this.game.hud?.toast('存檔已匯入', 1.4);
     }
   }
 

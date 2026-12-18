@@ -160,6 +160,7 @@
             <button id="btn-start" class="btn-primary"><span>▶</span> 開始出擊</button>
             <button id="btn-help" class="btn-ghost">操作說明</button>
             <button id="btn-codex" class="btn-ghost">敵方檔案</button>
+            <button id="btn-save" class="btn-ghost">存檔碼</button>
             <button id="btn-settings" class="btn-ghost">設定</button>
           </div>
           <div class="best-row"><span>本難度最高分</span><b id="best-score">0</b><span class="sep">/</span><span>全難度</span><b id="best-all">0</b></div>
@@ -212,6 +213,7 @@
       <div class="stack-actions">
         <button id="btn-resume" class="btn-primary"><span>▶</span> 繼續戰鬥</button>
         <button id="btn-pause-restart" class="btn-ghost">重新開始</button>
+        <button id="btn-pause-save" class="btn-ghost">存檔碼</button>
         <button id="btn-pause-settings" class="btn-ghost">設定</button>
         <button id="btn-pause-quit" class="btn-ghost danger">返回主選單</button>
       </div>
@@ -377,6 +379,22 @@
             <span id="cfg-quality-note" class="setting-note"></span>
           </label>
           <p class="setting-note">設定會自動儲存在此瀏覽器。最高分同樣保存在本機。</p>
+        </div>
+      </div>
+    </div>
+
+    <div id="modal-save" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <header class="modal-head"><h3>存檔碼</h3><button data-close class="modal-x">✕</button></header>
+        <div class="modal-body">
+          <p class="save-note">複製下面的一鍵存檔碼保存；把別人的存檔碼貼上後按「匯入存檔」即可還原設定、最高分與戰局。從暫停選單開啟會包含目前戰局；從主選單開啟只包含設定與最高分。</p>
+          <textarea id="save-code" class="save-code" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="存檔碼"></textarea>
+          <div class="save-actions">
+            <button id="btn-save-copy" class="btn-primary" type="button">一鍵複製</button>
+            <button id="btn-save-import" class="btn-ghost" type="button">匯入存檔</button>
+          </div>
+          <div id="save-msg" class="save-msg"></div>
+          <p class="save-foot">存檔碼是 Base64URL 編碼與檢查碼，可被解開查看，不是密碼加密。</p>
         </div>
       </div>
     </div>
