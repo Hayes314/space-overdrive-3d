@@ -375,15 +375,20 @@ export class Player {
 
     this.pos.addScaledVector(this.vel, dt);
 
-    // soft arena boundary
-    const dist = this.pos.length();
-    const R = CONFIG.arenaRadius - 8;
-    if (dist > R) {
-      this.pos.multiplyScalar(R / dist);
-      const n = tmpA.copy(this.pos).normalize();
-      const outward = this.vel.dot(n);
-      if (outward > 0) this.vel.addScaledVector(n, -outward * 1.05);
-      this.game.hud?.toast('⚠ 已達空域邊界', 1.2);
+    if (this.game.mapMode === 'infinite') {
+      // Infinite space has no wall; resolve collisions with generated landmarks.
+      this.game.infinite?.resolveSphere(this.pos, this.vel, CONFIG.player.radius);
+    } else {
+      // soft arena boundary
+      const dist = this.pos.length();
+      const R = CONFIG.arenaRadius - 8;
+      if (dist > R) {
+        this.pos.multiplyScalar(R / dist);
+        const n = tmpA.copy(this.pos).normalize();
+        const outward = this.vel.dot(n);
+        if (outward > 0) this.vel.addScaledVector(n, -outward * 1.05);
+        this.game.hud?.toast('⚠ 已達空域邊界', 1.2);
+      }
     }
 
     // visual bank

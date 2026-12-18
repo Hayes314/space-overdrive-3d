@@ -172,6 +172,22 @@ export class Effects {
     this.flash(position, color, 5 * scale, 16 * scale, 0.22);
   }
 
+  clear() {
+    for (let i = 0; i < this.cap; i++) {
+      this.life[i] = 0;
+      this.alpha[i] = 0;
+    }
+    this.geo.attributes.alpha.needsUpdate = true;
+    for (const s of this.shocks) {
+      s.life = 0;
+      if (s.mesh) s.mesh.visible = false;
+    }
+    for (const f of this.flashes) {
+      f.life = 0;
+      if (f.sprite) f.sprite.visible = false;
+    }
+  }
+
   update(dt, camera) {
     for (let i = 0; i < this.cap; i++) {
       if (this.life[i] <= 0) {

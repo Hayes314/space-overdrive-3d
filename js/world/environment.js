@@ -82,12 +82,14 @@ export class Environment {
   }
 
   _buildNebulae() {
+    this.mode = 'finite';
     const data = [
       { p: [-2600, 500, -3400], s: 4200, c: 0x7a3cff, o: 0.5, t: 0 },
       { p: [3000, -900, -2800], s: 3600, c: 0xff2f8a, o: 0.38, t: 1 },
       { p: [-1200, -1600, 3000], s: 3800, c: 0x1fa8ff, o: 0.32, t: 2 },
     ];
     this.nebulae = [];
+    this._nebulaBase = data.map((d) => new THREE.Vector3(...d.p));
     for (const d of data) {
       const mat = new THREE.SpriteMaterial({
         map: assets().nebula[d.t],
@@ -207,6 +209,17 @@ export class Environment {
     this.planet = group;
   }
 
+  setMode(mode) {
+    this.mode = mode === 'infinite' ? 'infinite' : 'finite';
+    if (this.boundary) this.boundary.visible = this.mode !== 'infinite';
+    if (this.planet) this.planet.visible = this.mode !== 'infinite';
+    if (this.mode !== 'infinite' && this.nebulae && this._nebulaBase) {
+      for (let i = 0; i < this.nebulae.length; i++) {
+        this.nebulae[i].position.copy(this._nebulaBase[i]);
+      }
+    }
+  }
+
   _buildBoundary() {
     const g = new THREE.Group();
     const R = CONFIG.arenaRadius;
@@ -277,13 +290,17 @@ export class Environment {
   update(dt, playerPos, speed01) {
     this.time += dt;
     this.sky.position.copy(playerPos);
-    this.boundary.rotation.y += dt * 0.008;
-    this.boundary.rotation.x += dt * 0.004;
-    this.planet.rotation.y += dt * 0.004;
+    if (this.boundary) {
+      this.boundary.rotation.y += dt * 0.008;
+      this.boundary.rotation.x += dt * 0.004;
+    }
+    if (this.planet) this.planet.rotation.y += dt * 0.004;
     this.playerLight.position.copy(playerPos);
     if (this.nebulae) {
+      const follow = this.mode === 'infinite' && this._nebulaBase;
       for (let i = 0; i < this.nebulae.length; i++) {
         const n = this.nebulae[i];
+        if (follow) n.position.copy(playerPos).add(this._nebulaBase[i]);
         n.material.opacity = 0.3 + 0.1 * Math.sin(this.time * 0.25 + i * 2);
       }
     }
@@ -293,13 +310,11 @@ export class Environment {
       const half = span / 2;
       const arr = this.dust.geometry.attributes.position.array;
       const px = playerPos.x, py = playerPos.y, pz = playerPos.z;
+      const wrap = (v, p) => p + ((((v - p + half) % span) + span) % span) - half;
       for (let i = 0; i < arr.length; i += 3) {
-        if (arr[i] - px > half) arr[i] -= span;
-        else if (arr[i] - px < -half) arr[i] += span;
-        if (arr[i + 1] - py > half) arr[i + 1] -= span;
-        else if (arr[i + 1] - py < -half) arr[i + 1] += span;
-        if (arr[i + 2] - pz > half) arr[i + 2] -= span;
-        else if (arr[i + 2] - pz < -half) arr[i + 2] += span;
+        arr[i] = wrap(arr[i], px);
+        arr[i + 1] = wrap(arr[i + 1], py);
+        arr[i + 2] = wrap(arr[i + 2], pz);
       }
       this.dust.geometry.attributes.position.needsUpdate = true;
     }

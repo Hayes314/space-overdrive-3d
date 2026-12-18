@@ -1,8 +1,14 @@
 # 無限地圖（Infinite Space）設計計劃
 
+> 狀態：**MVP 已實作（v1.8.0）**。主選單可切換「有限空域」／「無限地圖」。
+>
+> 已上線：無邊界、4km 3D chunk、固定 seed、行星／小行星帶／信標（含碰撞箱）、玩家／敵機／子彈碰撞、starter planet、floating origin（16km rebase）、敵人遠距回收、存檔帶 mapMode/worldOffset。
+>
+> 尚未做：區域／生物群落、可破壞地標狀態持久化、雷達地標標記、LOD、Web Worker 生成、per-run seed。
+
 ## 現況與限制
 
-目前空域是半徑 1,500m 的球體：
+有限模式仍是半徑 1,500m 的球體；無限模式已移除下列限制（以下保留當初的分析，方便理解改動）：
 
 - `js/world/player.js`：`_move()` 把玩家位置限制在 `CONFIG.arenaRadius - 8` 並反射速度。
 - `js/world/enemies.js`：`spawnRandom()`、`spawnBoss()` 把出生點夾回球體。
@@ -12,7 +18,7 @@
 
 ## 目標
 
-1. 拿掉球體邊界，玩家可以一直飛。
+1. 無限模式拿掉球體邊界，玩家可以一直飛。
 2. 不是空白無限空間：有可重現的地標（行星、小行星帶、廢棄站、信標、星雲）與區域特色。
 3. 手機／iPad 10 也能維持目前流暢度。
 4. 重新載入或匯入存檔後，同一組 seed／座標能重建附近地標；不必序列化每個物件。
@@ -25,7 +31,7 @@
 座標不能無限變大，否則 float32 的位置誤差會讓碰撞與雷達抖動。
 
 - 世界分成「玩家目前原點」與「已飛行偏移」：`worldOffset + localPos`。
-- 玩家離原點超過約 4,000m 時，把玩家、敵人、子彈、水晶、特效、背景與地標根節點全部平移 `-player.pos`，再累加 `worldOffset`。
+- 玩家離原點超過約 16,000m 時，把玩家、敵人、子彈、水晶、特效、背景與地標根節點全部平移 `-player.pos`，再累加 `worldOffset`。目前實作在 `Game._rebaseIfNeeded()`。
 - 雷達、相機、碰撞仍使用小座標。
 - 存檔記錄 `worldOffset`、玩家 `localPos` 與 seed。
 - 建議在 `Game._update()` 最後集中做 rebase，避免各系統各自處理。
@@ -33,9 +39,9 @@
 ### 2. 地標串流（Chunk Manager）
 
 - 3D 方格，每格約 4,000m（cellSize 可在 `CONFIG` 調整）。
-- 以玩家所在格為中心，載入半徑 2 格（約 9×9×9，必要時再縮小）；遠離 3 格就卸載。
+- 以玩家所在格為中心，MVP 載入半徑 1 格（約 19 格）；遠離就卸載，之後可依畫質調整半徑。
 - 每格用 `hash(seed, cellX, cellY, cellZ)` 產生固定 PRNG，內容完全可重現。
-- 每格放置 0–少數幾個地標：大型行星（少數）、小行星群（InstancedMesh）、星雲 sprite、信標／廢棄站；密度由 seed 與區域決定。
+- 每格放置一個地標（或空）：大型行星、小行星群（InstancedMesh）、信標／廢棄站；密度由 seed 決定。原點格固定生成一顆 1.8km 前的 starter planet，確保開場有可測試碰撞的目標。
 - 渲染預算：地標生成進佇列，每幀最多處理 N 個；小行星用 instancing，行星用低面數／LOD；背景星空跟著相機走，不參與 world rebase。
 - 視覺背景改用 shader 星空＋永久星雲帶；移除 `_buildBoundary()` 的球殼。
 
@@ -86,7 +92,7 @@
 - 驗證：飛超過原本半徑、雷達與碰撞正常、long-run 記憶體不增加。
 
 ### 第 1 階段：地標串流 MVP
-- 新增 `js/world/chunks.js`，用 deterministic hash 產生行星／小行星／信標，**每個地標同時產生碰撞體**。
+- 新增 `js/systems/chunks.js`（純生成器）與 `js/world/infinite.js`（渲染與碰撞管理），用 deterministic hash 產生行星／小行星／信標，**每個地標同時產生碰撞體**。
 - Game 每幀更新 chunk manager；加入 instancing 與 LOD、broadphase 碰撞。
 - 背景星空改成跟相機移動的 shader，移除球殼。
 - 驗證：離開再回來同一 cell 看到相同地標；手機幀率不低於目前。
@@ -110,7 +116,7 @@
 - `js/game.js`：floating origin、chunk update、存檔整合。
 - `js/config.js`：`arenaRadius` 改成 `cellSize`／`streamRadius`；雷達範圍不變。
 - `js/ui/radar.js`：下一步才加入地標／航點。
-- `js/ui/screens.js` 與存檔碼：seed、worldOffset、chunk 狀態。
+- `js/ui/screens.js` 與存檔碼：mapMode、worldOffset、戰局狀態（seed 目前為固定值）。
 
 ## 風險與決策
 
@@ -125,7 +131,7 @@
 ## 最小可行版本（建議先做）
 
 1. 無邊界 + floating origin + 移除球殼。
-2. 4km 3D cell，載入半徑 2，deterministic 小行星帶／行星／信標。
+2. 4km 3D cell，載入半徑 1，deterministic 小行星帶／行星／信標（已實作 MVP）。
 3. 手機可負擔的 instancing/LOD。
 4. 存檔記 seed、offset、cell。
 

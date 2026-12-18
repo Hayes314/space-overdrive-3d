@@ -18,6 +18,7 @@ export function loadSettings() {
     autoFire: false,
     autoForward: false,
     thirdPerson: false,
+    mapMode: 'finite',
     controlMode: 'auto',
     gyro: false,
     gyroSensitivity: 1,
@@ -80,10 +81,10 @@ export class Screens {
   }
 
   _bindMenu() {
-    document.querySelectorAll('.diff-btn').forEach((btn) => {
+    document.querySelectorAll('.diff-btn:not(.mode-btn)').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.diffId = btn.dataset.diff;
-        document.querySelectorAll('.diff-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        document.querySelectorAll('.diff-btn:not(.mode-btn)').forEach((b) => b.classList.toggle('active', b === btn));
         const d = DIFFICULTIES[this.diffId];
         this.$('menu-diff-desc').textContent = d.desc;
         this.$('menu-diff-desc').style.color = d.color;
@@ -103,6 +104,13 @@ export class Screens {
     this.$('btn-help').addEventListener('click', () => this.openModal('modal-help'));
     this.$('btn-codex').addEventListener('click', () => this.openModal('modal-codex'));
     this.$('btn-settings').addEventListener('click', () => this.openModal('modal-settings'));
+    document.querySelectorAll('.mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.game.setMapMode(btn.dataset.mode);
+        document.querySelectorAll('.mode-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        this._updateModeInfo();
+      });
+    });
     this.$('menu-diff-desc').textContent = DIFFICULTIES.normal.desc;
   }
 
@@ -236,6 +244,20 @@ export class Screens {
       this.game.start(this.diffId);
     });
     this.$('btn-go-menu').addEventListener('click', () => this.game.quitToMenu());
+  }
+
+  _syncModeButtons() {
+    const mode = this.game.settings.mapMode === 'infinite' ? 'infinite' : 'finite';
+    document.querySelectorAll('.mode-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.mode === mode);
+    });
+    this._updateModeInfo();
+  }
+
+  _updateModeInfo() {
+    const el = this.$('spec-space');
+    if (!el) return;
+    el.textContent = this.game.settings.mapMode === 'infinite' ? '無限空域' : '1.5 km 球體';
   }
 
   _renderBest() {
@@ -417,6 +439,9 @@ export class Screens {
     if ('controlMode' in out && !['auto', 'mouse', 'touch'].includes(out.controlMode)) {
       out.controlMode = defaults.controlMode;
     }
+    if ('mapMode' in out && !['finite', 'infinite'].includes(out.mapMode)) {
+      out.mapMode = defaults.mapMode;
+    }
     if ('gyroMode' in out && !['rate', 'hold'].includes(out.gyroMode)) {
       out.gyroMode = defaults.gyroMode;
     }
@@ -451,6 +476,7 @@ export class Screens {
     saveSettings(this.game.settings);
     this._syncSettingsInputs();
     this.game.applyImportedSettings();
+    this._syncModeButtons();
     const best = this._sanitizeBest(data.best);
     saveBest(best);
     this.menuBest = loadBest();
@@ -492,7 +518,7 @@ export class Screens {
   showMenu() {
     this.hideAll();
     this.$('menu').classList.add('active');
-    document.querySelectorAll('.diff-btn').forEach((b) => {
+    document.querySelectorAll('.diff-btn:not(.mode-btn)').forEach((b) => {
       b.classList.toggle('active', b.dataset.diff === this.diffId);
     });
     const d = DIFFICULTIES[this.diffId] || DIFFICULTIES.normal;
@@ -501,6 +527,7 @@ export class Screens {
     this.menuBest = loadBest();
     this._renderBest();
     this._syncSettingsInputs();
+    this._syncModeButtons();
     document.body.classList.remove('in-game');
   }
 

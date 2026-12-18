@@ -286,6 +286,7 @@ export class Enemy {
     const k = 1 - Math.exp(-2.8 * dt);
     this.vel.lerp(desired, k);
     this.pos.addScaledVector(this.vel, dt);
+    if (this.game.infinite?.active) this.game.infinite.resolveSphere(this.pos, this.vel, this.radius);
     this.mesh.lookAt(player.pos);
     if (behavior === 'chase' || behavior === 'weave') {
       const lateral = this.vel.dot(tmp3.crossVectors(UP, dir));
@@ -464,8 +465,10 @@ export class EnemyManager {
     ).normalize();
     const dist = randRange(300, 450);
     const pos = player.pos.clone().addScaledVector(dir, dist);
-    const R = CONFIG.arenaRadius - 60;
-    if (pos.length() > R) pos.setLength(R);
+    if (this.game.mapMode !== 'infinite') {
+      const R = CONFIG.arenaRadius - 60;
+      if (pos.length() > R) pos.setLength(R);
+    }
     const elite = level >= 30 && Math.random() < 0.12;
     return this.spawn(type, pos, { wave, elite });
   }
@@ -476,8 +479,10 @@ export class EnemyManager {
       .applyAxisAngle(new THREE.Vector3(0, 1, 0), randRange(-0.55, 0.55))
       .normalize();
     const pos = player.pos.clone().addScaledVector(dir, 520);
-    const R = CONFIG.arenaRadius - 80;
-    if (pos.length() > R) pos.setLength(R);
+    if (this.game.mapMode !== 'infinite') {
+      const R = CONFIG.arenaRadius - 80;
+      if (pos.length() > R) pos.setLength(R);
+    }
     const boss = this.spawn('dreadnought', pos, { wave });
     if (boss) {
       this.game.hud?.showBoss(boss);
@@ -520,6 +525,15 @@ export class EnemyManager {
       if (e.pos.distanceToSquared(pos) < r2) out.push(e);
     }
     return out;
+  }
+
+  cullFar(pos, maxDist) {
+    const limit = maxDist * maxDist;
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const e = this.list[i];
+      if (!e.alive || e.type === 'dreadnought') continue;
+      if (e.pos.distanceToSquared(pos) > limit) this.remove(e);
+    }
   }
 
   remove(enemy) {

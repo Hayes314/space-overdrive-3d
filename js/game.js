@@ -19,11 +19,14 @@ import { clamp } from './core/mathx.js';
 import { isTouchDevice, resolveQuality } from './core/device.js';
 import { TouchControls } from './core/touch.js';
 import { GyroControls } from './core/gyro.js';
+import { InfiniteField } from './world/infinite.js';
 
 export class Game {
   constructor(canvas) {
     this.canvas = canvas;
     this.settings = loadSettings();
+    this.mapMode = this.settings.mapMode === 'infinite' ? 'infinite' : 'finite';
+    this.worldOffset = new THREE.Vector3();
     this.detectedTouch = isTouchDevice();
     this.isTouch = this._wantTouchMode();
     this.quality = resolveQuality(this.settings.quality);
@@ -69,6 +72,9 @@ export class Game {
 
     this.environment = new Environment(this.scene, this.quality);
     this.effects = new Effects(this.scene, this.quality);
+    this.infinite = new InfiniteField(this);
+    this.environment.setMode(this.mapMode);
+    this.infinite.setMode(this.mapMode === 'infinite');
     this.player = new Player(this);
     this.player.cockpit.group.visible = false;
     this.projectiles = new Projectiles(this);
@@ -250,7 +256,21 @@ export class Game {
     this.director = new WaveDirector(this.diff);
     this.player.reset();
     const snapshot = run && typeof run === 'object' ? run : null;
+    this.mapMode = snapshot && (snapshot.mapMode === 'infinite' || snapshot.mapMode === 'finite')
+      ? snapshot.mapMode
+      : this.settings.mapMode === 'infinite'
+        ? 'infinite'
+        : 'finite';
+    this.worldOffset.set(0, 0, 0);
     if (snapshot) this._applyRunSnapshot(snapshot);
+    if (this.settings.mapMode !== this.mapMode) {
+      this.settings.mapMode = this.mapMode;
+      saveSettings(this.settings);
+    }
+    this.environment.setMode(this.mapMode);
+    this.infinite.setMode(this.mapMode === 'infinite');
+    this.infinite.clear();
+    if (this.mapMode === 'infinite') this.infinite.warm(this.player.pos, this.worldOffset);
     this.player.setThirdPerson(!!this.settings.thirdPerson);
     if (!snapshot) this.player.xpNeed = xpForLevel(1);
     this.hud.show();
@@ -289,6 +309,9 @@ export class Game {
     if (!this.isTouch) {
       this.hud.toast('滑鼠轉向 · WASD 機動 · 左鍵開火 · T 自動開火 · G 自動向前', 4.2);
     }
+    if (this.mapMode === 'infinite' && !snapshot) {
+      this.hud.toast('無限地圖 · 無邊界空域', 2.6);
+    }
     this.environment.update(0.016, this.player.pos, 0);
     this.player.syncCamera();
     if (this.settings.gyro) {
@@ -300,11 +323,53 @@ export class Game {
     }
   }
 
+  setMapMode(mode) {
+    this.mapMode = mode === 'infinite' ? 'infinite' : 'finite';
+    this.settings.mapMode = this.mapMode;
+    saveSettings(this.settings);
+    if (this.state === 'menu') this._applyMapMode();
+    this.audio.uiClick();
+  }
+
+  _applyMapMode() {
+    const infinite = this.mapMode === 'infinite';
+    this.environment.setMode(this.mapMode);
+    this.infinite.setMode(infinite);
+    if (!infinite) {
+      this.worldOffset.set(0, 0, 0);
+      this.infinite.clear();
+    }
+  }
+
+  _rebaseIfNeeded() {
+    if (this.mapMode !== 'infinite') return;
+    const limit = 16000;
+    if (this.player.pos.lengthSq() < limit * limit) return;
+    const shift = this.player.pos.clone();
+    this.worldOffset.add(shift);
+    this.player.pos.set(0, 0, 0);
+    for (const e of this.enemies.list) e.pos.sub(shift);
+    for (const b of this.projectiles.activePlayer) {
+      b.pos.sub(shift);
+      b.prev.sub(shift);
+    }
+    for (const b of this.projectiles.activeEnemy) {
+      b.pos.sub(shift);
+      b.prev.sub(shift);
+    }
+    for (const p of this.pickups.list) p.pos.sub(shift);
+    this.effects.clear();
+    this.infinite.rebase(shift);
+    this.player.syncCamera();
+  }
+
   // -------------------------------------------------------------- save/load
   snapshotRun() {
     if (!this.player || !this.director) return null;
     return {
       diff: this.diffId,
+      mapMode: this.mapMode,
+      worldOffset: [this.worldOffset.x, this.worldOffset.y, this.worldOffset.z],
       score: this.score,
       kills: this.kills,
       elapsed: this.elapsed,
@@ -332,6 +397,11 @@ export class Game {
     this.director.waveTime = Math.max(0, Math.min(this.director.waveDuration, num(run.waveTime, 0)));
     this.director.spawnTimer = Math.max(0.2, num(run.spawnTimer, 1.4));
     this.director.totalSpawned = Math.max(0, Math.floor(num(run.totalSpawned, 0)));
+    if (Array.isArray(run.worldOffset) && run.worldOffset.length >= 3 && run.worldOffset.slice(0, 3).every(Number.isFinite)) {
+      this.worldOffset.fromArray(run.worldOffset, 0);
+    } else {
+      this.worldOffset.set(0, 0, 0);
+    }
     // Enemies/projectiles are intentionally not serialized; recreate the boss
     // for a boss wave when it resumes.
     this.director.bossSpawned = false;
@@ -341,6 +411,10 @@ export class Game {
   startFromSave(run) {
     if (!run || typeof run !== 'object') return false;
     const diffId = DIFFICULTIES[run.diff] ? run.diff : 'normal';
+    if (run.mapMode === 'infinite' || run.mapMode === 'finite') {
+      this.settings.mapMode = run.mapMode;
+      saveSettings(this.settings);
+    }
     this.start(diffId, run);
     return true;
   }
@@ -354,6 +428,10 @@ export class Game {
     this.setAutoForward(!!s.autoForward);
     this.setControlMode(s.controlMode);
     this.setThirdPerson(!!s.thirdPerson);
+    if (this.state === 'menu' && this.mapMode !== (s.mapMode === 'infinite' ? 'infinite' : 'finite')) {
+      this.mapMode = s.mapMode === 'infinite' ? 'infinite' : 'finite';
+      this._applyMapMode();
+    }
     if (!s.gyro) {
       if (this.gyro.enabled) this.gyro.disable();
     } else if (this.gyro.enabled) {
@@ -422,6 +500,10 @@ export class Game {
     this.player.ship.visible = false;
     this.player.alive = false;
     this.menuTime = 0;
+    this.worldOffset.set(0, 0, 0);
+    this.player.pos.set(0, 0, 0);
+    this.player.vel.set(0, 0, 0);
+    if (this.mapMode === 'infinite') this.infinite.clear();
   }
 
   onPlayerDeath() {
@@ -642,6 +724,7 @@ export class Game {
     this.camera.position.set(Math.sin(t) * 95, 22 + Math.sin(t * 0.63) * 12, Math.cos(t) * 95);
     this.camera.lookAt(0, 0, 0);
     this.environment.update(dt, this.camera.position, 0);
+    this.infinite.update(dt, this.player.pos, this.worldOffset);
     this.effects.update(dt, this.camera);
     this.radar.update(dt, this);
   }
@@ -652,6 +735,7 @@ export class Game {
     this.camera.position.addScaledVector(this.player.vel, dt * 0.4);
     this.player.vel.multiplyScalar(Math.exp(-1.5 * dt));
     this.environment.update(dt, this.player.pos, 0);
+    this.infinite.update(dt, this.player.pos, this.worldOffset);
     this.effects.update(dt, this.camera);
     this.enemies.update(dt, this.player);
     this.projectiles.update(dt);
@@ -660,13 +744,16 @@ export class Game {
 
   _update(dt) {
     this.elapsed += dt;
+    this._rebaseIfNeeded();
     if (this.comboTime > 0) {
       this.comboTime -= dt;
       if (this.comboTime <= 0) this.combo = 1;
     }
 
+    this.infinite.update(dt, this.player.pos, this.worldOffset);
     this.player.update(dt, this.input);
     this.enemies.update(dt, this.player);
+    if (this.mapMode === 'infinite') this.enemies.cullFar(this.player.pos, 2600);
     this.projectiles.update(dt);
     this.pickups.update(dt, this.player);
 

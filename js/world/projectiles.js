@@ -228,7 +228,10 @@ export class Projectiles {
         this.activePlayer.splice(i, 1);
         continue;
       }
-      // swept hit test against every live enemy
+      // Swept hit test against every live enemy. A landmark closer than the
+      // enemy blocks the shot first.
+      const landmark = game.infinite?.active ? game.infinite.segmentHit(b.prev, b.pos, 0.6) : null;
+      const landmarkT = landmark ? landmark.t : Infinity;
       let consumed = false;
       for (const e of enemies.list) {
         if (!e.alive) continue;
@@ -240,7 +243,7 @@ export class Projectiles {
           e.pos.x, e.pos.y, e.pos.z,
           r
         );
-        if (t === null) continue;
+        if (t === null || t > landmarkT) continue;
         b.hits.add(e.id);
         const impact = tmp.copy(b.prev).lerp(b.pos, t);
         game.damageEnemy(e, b.damage, { crit: b.crit, source: b.kind, point: impact });
@@ -257,6 +260,13 @@ export class Projectiles {
         }
       }
       if (consumed) continue;
+      if (landmark) {
+        const impact = tmp.copy(b.prev).lerp(b.pos, landmark.t);
+        game.effects.burst(impact, 0x9ccfff, 5, 14, 1.2, 0.26);
+        b.active = false;
+        this._release(b, b.kind === 'drone' ? 'drone' : 'player');
+        this.activePlayer.splice(i, 1);
+      }
     }
 
     // ---- enemy bolts --------------------------------------------
@@ -271,6 +281,8 @@ export class Projectiles {
       b.prev.copy(b.pos);
       b.pos.addScaledVector(b.vel, dt);
       b.life -= dt;
+      const landmark = game.infinite?.active ? game.infinite.segmentHit(b.prev, b.pos, 0.3) : null;
+      const landmarkT = landmark ? landmark.t : Infinity;
       let dead = b.life <= 0;
       if (!dead && player.alive) {
         const t = segmentSphereHit(
@@ -279,13 +291,18 @@ export class Projectiles {
           player.pos.x, player.pos.y, player.pos.z,
           CONFIG.player.radius
         );
-        if (t !== null) {
+        if (t !== null && t <= landmarkT) {
           const impact = tmp.copy(b.prev).lerp(b.pos, t);
           if (player.takeDamage(b.damage, b.prev)) {
             game.effects.burst(impact, 0xff4d8f, 10, 22, 1.6, 0.4);
           }
           dead = true;
         }
+      }
+      if (!dead && landmark) {
+        const impact = tmp.copy(b.prev).lerp(b.pos, landmark.t);
+        game.effects.burst(impact, 0x9ccfff, 4, 12, 1.0, 0.22);
+        dead = true;
       }
       if (dead) {
         this._release(b, 'enemy');
